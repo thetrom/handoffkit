@@ -22,7 +22,24 @@ Part A follows the CDVIC format (Code, Demo, Value proposition, Instructions, Cu
 
 Every item has a stable ID (CLM, EVD, REQ, AC, QR, ADR, Q, RSK, RUN), so a customer claim can be traced to a requirement and then to a test.
 
-## Use it for a product
+## How to use it with the GitHub Copilot app
+
+You need the [GitHub Copilot app](https://docs.github.com/en/copilot/get-started/quickstart-copilot-app), a Copilot plan, and Git.
+
+1. **Make a repository for your product.** On GitHub, open this repository and click **Use this template**, then **Create a new repository**. Make it private if the handoff holds private material. (A fork of a public repository must stay public. A template copy can be private.) You can also clone the kit with `git clone` and push it to a new repository of your own.
+2. **Add it to the Copilot app.** In the sidebar, click the add icon next to **Sessions**. Choose **Add GitHub repository** and pick your new repository. (**Clone repository** and **Open local folder** also work.)
+3. **Start a session.** Click the add icon next to **Sessions**, pick your repository under "Start session in", and choose **Interactive** mode.
+4. **Check that the skills loaded.** The app loads skills from `.github/skills/` in the repository. Click **Customize**, then **Skills**, and look for the `handoff-` skills. Type `/skills reload` if they are missing.
+5. **Set up the package.** Ask: "Use the handoff-start skill to set up the handoff for <product>." Say which side you act for, for example "I am the sender." Answer the short list of questions it asks. Anything you skip becomes an open question with a default.
+6. **Bring in what you have.** For an existing glossary or decision records, ask: "Use the handoff-import skill on <path>." For a project already under way, ask: "Use the handoff-research skill. Here are my sources: ..."
+7. **See where you stand.** Ask: "Use the handoff-check skill." It runs `python tools/handoff_check.py` and explains the progress table. You can also run that command yourself in a terminal in the repository folder.
+8. **Keep the changes.** Click **Changes** to see what the session wrote, then **Create PR**. Read each record before you merge it.
+
+To use a custom agent, such as the read-only reviewer, type `/agent` in the prompt box and pick `handoff-reviewer`.
+
+**In VS Code or the Copilot CLI** the same files work. Open the repository folder, open Copilot Chat in agent mode (or run `copilot` in the folder), and type `/handoff-start`. Skills show up as slash commands there.
+
+## The steps in short
 
 1. On GitHub, click **Use this template** to make a new repository for your product. (Forks of a public repository must stay public. A template copy can be private.)
 2. Open the new repository in VS Code with GitHub Copilot, or in the Copilot CLI.
