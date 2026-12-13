@@ -17,11 +17,17 @@ template_version: 0.1.0
 """
 
 
-def front(id_, part, status="draft", side="sender", extra=""):
+REVIEWED = "reviewed_by: Ana\nreviewed_on: 2027-01-02\n"
+
+
+def front(id_, part, status="ready", side="sender", extra=None):
+    """Front matter. Records default to 'ready' so content rules report errors."""
+    if extra is None:
+        extra = REVIEWED if status == "ready" else ""
     return f"---\nid: {id_}\ntitle: T\npart: {part}\nowner_side: {side}\nstatus: {status}\n{extra}---\n\n"
 
 
-class PackageTest(unittest.TestCase):
+class Base(unittest.TestCase):
     def make(self, files: dict, manifest: str = MANIFEST) -> Path:
         tmp = Path(tempfile.mkdtemp())
         if manifest is not None:
@@ -32,9 +38,12 @@ class PackageTest(unittest.TestCase):
             p.write_text(textwrap.dedent(text))
         return tmp
 
-    def rules(self, root, severity=None):
-        return [f.rule for f in hc.check(root) if severity is None or f.severity == severity]
+    def rules(self, root, severity=None, gate=""):
+        return [f.rule for f in hc.check(root, gate=gate) if severity is None or f.severity == severity]
 
+
+
+class PackageTest(Base):
     def test_templates_pass(self):
         self.assertEqual(hc.check(REPO / "templates", template_mode=True), [])
 
@@ -47,9 +56,9 @@ class PackageTest(unittest.TestCase):
         self.assertIn("F1", self.rules(root))
 
     def test_ready_needs_reviewer(self):
-        root = self.make({"A1-code.md": front("A1", "A", "ready") + "Text.\n"})
+        root = self.make({"A1-code.md": front("A1", "A", "ready", extra="") + "Text.\n"})
         self.assertIn("F3", self.rules(root, "error"))
-        ok = self.make({"A1-code.md": front("A1", "A", "ready", extra="reviewed_by: Ana\nreviewed_on: 2027-01-02\n") + "Text.\n"})
+        ok = self.make({"A1-code.md": front("A1", "A", "ready") + "Text.\n"})
         self.assertNotIn("F3", self.rules(ok))
 
     def test_claim_rules(self):
@@ -109,7 +118,7 @@ class PackageTest(unittest.TestCase):
         text = front("C2", "C", side="receiver") + "```\n### RSK-001 A\n```\n\n## Fictional example\n\n### RSK-002 B\n"
         root = self.make({"C2-risks.md": text})
         self.assertNotIn("K1", self.rules(root))
-        self.assertIn("F5", self.rules(root, "warning"))
+        self.assertIn("F5", self.rules(root, "error"))
 
     def test_glossary_avoid_words(self):
         root = self.make({
@@ -120,7 +129,7 @@ class PackageTest(unittest.TestCase):
 
     def test_gate_signed_too_early(self):
         manifest = MANIFEST + "gate_a_signed_by: Ana\n"
-        root = self.make({"A1-code.md": front("A1", "A") + "Text.\n"}, manifest=manifest)
+        root = self.make({"A1-code.md": front("A1", "A", "draft") + "Text.\n"}, manifest=manifest)
         self.assertIn("G2", self.rules(root, "error"))
 
     def test_adr_fields(self):
@@ -131,6 +140,45 @@ class PackageTest(unittest.TestCase):
         root = self.make({"B1-scope.md": front("B1", "B", side="both") + "Budget is TBD.\nRegion is TBD, see Q-001.\n"})
         p2 = [f for f in hc.check(root) if f.rule == "P2"]
         self.assertEqual(len(p2), 1)
+
+
+class ProgressTest(Base):
+    """The check can run at any stage. Gaps in unfinished records never fail it."""
+
+    def test_fresh_copy_of_templates_does_not_fail(self):
+        import shutil
+        root = Path(tempfile.mkdtemp()) / "handoff"
+        shutil.copytree(REPO / "templates", root)
+        (root / "manifest.yaml").write_text(MANIFEST)
+        found = hc.check(root)
+        self.assertEqual([f for f in found if f.severity == "error"], [])
+        self.assertTrue(any(f.severity == "todo" for f in found))
+
+    def test_draft_gaps_are_todo(self):
+        text = front("B4", "B", "draft", side="both") + "### REQ-001 Export\nTraces to:\n\nTHE SYSTEM SHALL export.\n"
+        root = self.make({"B4-requirements.md": text})
+        self.assertEqual(self.rules(root, "error"), [])
+        self.assertIn("R1", self.rules(root, "todo"))
+
+    def test_gate_mode_holds_parts_to_full_bar(self):
+        files = {
+            "A3-value.md": front("A3", "A", "draft") + "### CLM-001 Faster\nStatus: supported\nEvidence:\n",
+            "C2-risks.md": front("C2", "C", "draft", side="receiver") + "### RSK-001 A\nOwner: a\n",
+        }
+        root = self.make(files)
+        errors = self.rules(root, "error", gate="A")
+        self.assertIn("C2", errors)
+        self.assertIn("G3", errors)
+        # Part C is not in gate A, so its gaps stay "todo".
+        self.assertIn("K1", self.rules(root, "todo", gate="A"))
+
+    def test_progress_shows_gate_can_be_signed(self):
+        root = self.make({"A1-code.md": front("A1", "A") + "Text.\n", "B1-scope.md": front("B1", "B", "draft", side="both") + "Text.\n"})
+        found, records = hc.check_package(root)
+        rows = {r["part"]: r for r in hc.progress(found, records, {})}
+        self.assertEqual(rows["A"]["gate"], "can be signed")
+        self.assertEqual(rows["B"]["gate"], "not yet")
+        self.assertEqual(rows["A"]["ready"], 1)
 
 
 if __name__ == "__main__":

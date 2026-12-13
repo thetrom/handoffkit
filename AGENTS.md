@@ -38,13 +38,16 @@ Follow `.github/skills/handoff-style/style-guide.md`. In short: say who does wha
 ## Commands
 
 ```sh
-python tools/handoff_check.py              # check handoff/ (product repo)
+python tools/handoff_check.py              # progress report for handoff/ (any stage)
+python tools/handoff_check.py --gate A     # could gate A be signed now? (A, B or C)
 python tools/handoff_check.py --templates  # check templates/ (kit repo)
 python tools/handoff_check.py --json       # findings as JSON
 python -m unittest discover -s tools/tests # tests for the check script
 ```
 
 Python 3.9 or later. No extra packages.
+
+The check works at every stage. Gaps in records that are still `draft` show as TO DO and do not fail. Gaps in `ready` records, or in any record under `--gate`, are errors.
 
 ## Skills
 

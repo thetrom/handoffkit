@@ -23,7 +23,7 @@ Use this in a product repository made from the kit. Do not use it in the kit rep
    - `template_copied_on`: today's date (YYYY-MM-DD).
    - Leave every `gate_*` line empty.
 6. Fill in `handoff/README.md`: the product name and the one-sentence "What this is". Ask the person for that sentence. Do not write it for them.
-7. Run `python tools/handoff_check.py` and show the record table.
+7. Run `python tools/handoff_check.py` and show the progress table. Every record starts as `draft`, so gaps show as TO DO and the run passes.
 
 ## Stop and show the person
 

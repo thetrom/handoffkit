@@ -3,14 +3,25 @@
 
 Uses only the Python standard library (3.9+).
 
+Run it at any time, from the first empty copy to the final sign-off.
+
+- Records with status "ready" are held to the full bar: a gap is an ERROR.
+- Records still in "draft" or "needs-revision" get the same checks, but a gap is
+  listed as TO DO and does not fail the run. The progress table shows how far
+  each part has come.
+- Use --gate A, B or C before signing a gate. Every record in the gate's parts
+  is then held to the full bar, and any record that is not "ready" is an error.
+
 Usage:
-    python tools/handoff_check.py                 # check ./handoff
+    python tools/handoff_check.py                 # progress report for ./handoff
     python tools/handoff_check.py path/to/handoff
+    python tools/handoff_check.py --gate A        # could gate A be signed now?
     python tools/handoff_check.py --templates     # check ./templates (kit repo)
     python tools/handoff_check.py --json          # machine-readable output
     python tools/handoff_check.py --strict        # warnings also fail
 
 Exit code: 0 when there are no errors (and no warnings with --strict), 1 otherwise.
+TO DO items never fail the run.
 """
 from __future__ import annotations
 
@@ -42,6 +53,10 @@ EXAMPLE_HEADING = "## Fictional example"
 # Folders whose files are free-form (raw sources, images, fixtures).
 FREEFORM_DIRS = {"research", "B7-ux", "B8-fixtures"}
 
+# Rules about the content of a record. In a record that is not ready (and not
+# under --gate), an error from these rules is reported as "todo".
+CONTENT_RULES = {"P1", "F5", "C1", "C2", "E1", "E2", "R1", "R2", "R3", "Q1", "Q2", "K1", "D1", "I2"}
+
 GATES = {
     "A": {"parts": {"A"}, "signers": ["gate_a_signed_by"]},
     "B": {"parts": {"A", "B"}, "signers": ["gate_b_signed_by_sender", "gate_b_signed_by_receiver"]},
@@ -52,7 +67,7 @@ GATES = {
 @dataclass
 class Finding:
     rule: str
-    severity: str  # "error" or "warning"
+    severity: str  # "error", "todo" or "warning"
     file: str
     line: int
     message: str
@@ -179,12 +194,12 @@ def split_ids(value: str) -> list:
     return [m.group(0) for m in ID_RE.finditer(value or "")]
 
 
-def check(root: Path, template_mode: bool = False) -> list:
+def check(root: Path, template_mode: bool = False, gate: str = "") -> list:
     """Return the list of findings for a package or the templates folder."""
-    return check_package(root, template_mode)[0]
+    return check_package(root, template_mode, gate)[0]
 
 
-def check_package(root: Path, template_mode: bool = False):
+def check_package(root: Path, template_mode: bool = False, gate: str = ""):
     """Return (findings, records). records is a list of (file, part, status)."""
     findings: list[Finding] = []
     records: list = []
@@ -235,18 +250,16 @@ def check_package(root: Path, template_mode: bool = False):
         if status == "ready":
             if not f.get("reviewed_by") or not DATE_RE.match(f.get("reviewed_on", "")):
                 add("F3", "error", doc.rel, 1, "Status is 'ready' but reviewed_by or reviewed_on (YYYY-MM-DD) is missing. Only a person sets 'ready'.")
-        if status == "draft" and not template_mode:
-            add("F4", "warning", doc.rel, 1, "Record is still a draft.")
         part = f.get("part", "")
         if part in status_by_part:
             status_by_part[part].append((doc.rel, status))
         if doc.has_example and not template_mode:
-            add("F5", "warning", doc.rel, 1, "The fictional example section is still in this file. Delete it once the record has real content.")
+            add("F5", "error", doc.rel, 1, "The fictional example section is still in this file. Delete it once the record has real content.")
         if not template_mode:
             holes = [n for n, line in doc.lines if PLACEHOLDER_RE.search(line)]
             if holes:
                 shown = ", ".join(str(h) for h in holes[:8]) + (" ..." if len(holes) > 8 else "")
-                add("P1", "warning", doc.rel, holes[0], f"{len(holes)} template placeholders not filled in (lines {shown}).")
+                add("P1", "error", doc.rel, holes[0], f"{len(holes)} template placeholders not filled in (lines {shown}).")
             for n, line in doc.lines:
                 if UNKNOWN_RE.search(line) and not re.search(r"\bQ-\d{3}\b", line) and not line.lstrip().startswith(("Status:", "- [ ]")):
                     add("P2", "warning", doc.rel, n, "Unknown marked without a question ID. Add a Q-### with an owner and a default.")
@@ -363,6 +376,21 @@ def check_package(root: Path, template_mode: bool = False):
                     if re.search(r"\b" + re.escape(w) + r"\b", low):
                         add("S1", "warning", doc.rel, n, f"Uses '{w}', which the glossary lists under Avoid.")
 
+    # Grade content findings by record status. A gap in a record that is still
+    # being written is "todo". It becomes an error once the record is ready, or
+    # when --gate asks whether its part could be signed.
+    gate_parts = GATES[gate]["parts"] if gate else set()
+    file_state = {d.rel: (d.front.get("status", ""), d.front.get("part", "")) for d in docs}
+    for f in findings:
+        if f.rule in CONTENT_RULES and f.severity == "error":
+            st, part = file_state.get(f.file, ("", ""))
+            if st != "ready" and part not in gate_parts:
+                f.severity = "todo"
+    if gate:
+        for rel, (st, part) in file_state.items():
+            if part in gate_parts and st != "ready":
+                add("G3", "error", rel, 1, f"Gate {gate} needs this record to be 'ready' (it is '{st}').")
+
     # Gates.
     if manifest and not template_mode:
         for g, rule in GATES.items():
@@ -377,32 +405,67 @@ def check_package(root: Path, template_mode: bool = False):
     return findings, records
 
 
-def scorecard(root: Path, findings: list, records: list, template_mode: bool) -> str:
+def progress(findings: list, records: list, manifest: dict) -> list:
+    """Per-part progress: records by status, open items, and gate state."""
+    rows = []
+    for g, rule in GATES.items():
+        part = g
+        recs = [r for r in records if r[1] == part]
+        ready = sum(1 for r in recs if r[2] == "ready")
+        todo = sum(1 for f in findings if f.severity == "todo" and any(f.file == r[0] for r in recs))
+        errs = sum(1 for f in findings if f.severity == "error" and any(f.file == r[0] for r in recs))
+        signed = all(manifest.get(k) for k in rule["signers"]) if manifest else False
+        if signed:
+            state = "signed"
+        elif recs and ready == len(recs) and errs == 0 and all(
+            r[2] == "ready" for r in records if r[1] in rule["parts"]
+        ):
+            state = "can be signed"
+        else:
+            state = "not yet"
+        rows.append({"part": part, "records": len(recs), "ready": ready, "todo": todo,
+                     "errors": errs, "gate": state})
+    return rows
+
+
+def scorecard(root: Path, findings: list, records: list, template_mode: bool,
+              manifest: dict = None, gate: str = "") -> str:
     errors = [f for f in findings if f.severity == "error"]
+    todos = [f for f in findings if f.severity == "todo"]
     warnings = [f for f in findings if f.severity == "warning"]
     out = []
     label = "templates" if template_mode else "handoff package"
-    out.append(f"Checked {label} at {root}")
-    out.append(f"{len(errors)} errors, {len(warnings)} warnings")
+    out.append(f"Checked {label} at {root}" + (f" for gate {gate}" if gate else ""))
+    out.append(f"{len(errors)} errors, {len(todos)} to do, {len(warnings)} warnings")
     out.append("")
+    if records and not template_mode:
+        out.append("Progress")
+        out.append(f"  {'Part':5} {'Ready':>9}  {'To do':>6}  {'Errors':>6}  Gate")
+        for r in progress(findings, records, manifest or {}):
+            out.append(f"  {r['part']:5} {r['ready']:>4} of {r['records']:<2}  {r['todo']:>6}  {r['errors']:>6}  {r['gate']}")
+        out.append("")
     if records:
-        out.append(f"{'Record':34} {'Part':5} {'Status':15} Errors  Warnings")
+        out.append(f"{'Record':34} {'Part':5} {'Status':15} Errors  To do  Warnings")
         for rel, part, status in records:
             e = sum(1 for f in errors if f.file == rel)
+            t = sum(1 for f in todos if f.file == rel)
             w = sum(1 for f in warnings if f.file == rel)
-            out.append(f"{rel:34} {part:5} {status:15} {e:6}  {w:8}")
+            out.append(f"{rel:34} {part:5} {status:15} {e:6}  {t:5}  {w:8}")
         out.append("")
     by_file: dict[str, list] = {}
     for f in findings:
         by_file.setdefault(f.file, []).append(f)
     for file in sorted(by_file):
         out.append(file)
-        for f in sorted(by_file[file], key=lambda x: (x.severity != "error", x.line)):
+        order = {"error": 0, "todo": 1, "warning": 2}
+        for f in sorted(by_file[file], key=lambda x: (order[x.severity], x.line)):
             where = f":{f.line}" if f.line else ""
             out.append(f"  {f.severity.upper():7} {f.rule:3} {where:6} {f.message}")
         out.append("")
     if not findings:
         out.append("No findings. The package meets the automatic checks. A person still has to read it.")
+    elif not errors and not template_mode:
+        out.append("No errors. Items marked TO DO are gaps in records that are still being written.")
     return "\n".join(out)
 
 
@@ -412,13 +475,20 @@ def main(argv=None) -> int:
     ap.add_argument("--templates", action="store_true", help="Check the kit's templates instead of a package")
     ap.add_argument("--json", action="store_true", help="Print findings as JSON")
     ap.add_argument("--strict", action="store_true", help="Fail on warnings too")
+    ap.add_argument("--gate", choices=sorted(GATES), help="Hold the gate's parts to the full bar, as before signing")
     args = ap.parse_args(argv)
     root = Path(args.path or ("templates" if args.templates else "handoff"))
-    findings, records = check_package(root, template_mode=args.templates)
+    findings, records = check_package(root, template_mode=args.templates, gate=args.gate or "")
+    mpath = root / "manifest.yaml"
+    manifest = parse_flat_yaml(mpath.read_text(encoding="utf-8")) if mpath.exists() else {}
     if args.json:
-        print(json.dumps([f.__dict__ for f in findings], indent=2))
+        print(json.dumps({
+            "findings": [f.__dict__ for f in findings],
+            "records": [{"file": r[0], "part": r[1], "status": r[2]} for r in records],
+            "progress": [] if args.templates else progress(findings, records, manifest),
+        }, indent=2))
     else:
-        print(scorecard(root, findings, records, args.templates))
+        print(scorecard(root, findings, records, args.templates, manifest, args.gate or ""))
     errors = any(f.severity == "error" for f in findings)
     warnings = any(f.severity == "warning" for f in findings)
     return 1 if errors or (args.strict and warnings) else 0

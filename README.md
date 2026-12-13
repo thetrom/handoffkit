@@ -27,9 +27,9 @@ Every item has a stable ID (CLM, EVD, REQ, AC, QR, ADR, Q, RSK, RUN), so a custo
 2. Open the new repository in VS Code with GitHub Copilot, or in the Copilot CLI.
 3. Run the `/handoff-start` skill. It copies the templates into `handoff/` and records the kit version in `handoff/manifest.yaml`.
 4. Write the records with `/handoff-write`, one at a time. Read each one before you go on.
-5. Run `/handoff-check` (or `python tools/handoff_check.py`) to see what is missing.
+5. Run `/handoff-check` (or `python tools/handoff_check.py`) at any time to see progress and what is missing. Gaps in records you are still writing show as "to do" and do not fail the check.
 6. Use `/handoff-grill` in the handoff meeting to find what a receiving team would have to guess.
-7. A person signs each gate in `handoff/manifest.yaml` once its records are `ready`.
+7. Before signing a gate, run `python tools/handoff_check.py --gate A` (or B, or C). It holds that gate's records to the full bar. A person then signs the gate in `handoff/manifest.yaml`.
 
 You can do all of this without an AI tool. The templates, the quality bar and the check script work on their own.
 
