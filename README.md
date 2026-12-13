@@ -42,7 +42,7 @@ To use a custom agent, such as the read-only reviewer, type `/agent` in the prom
 ## The steps in short
 
 1. On GitHub, click **Use this template** to make a new repository for your product. (Forks of a public repository must stay public. A template copy can be private.)
-2. Open the new repository in VS Code with GitHub Copilot, or in the Copilot CLI.
+2. Open the new repository in the Copilot app, in VS Code with GitHub Copilot, or in the Copilot CLI.
 3. Run the `/handoff-start` skill. It copies the templates into `handoff/`, records the stage and the kit version in `handoff/manifest.yaml`, and imports an existing glossary and decision records if you have them (`/handoff-import`).
 4. For a project already under way, run `/handoff-research` first. It lists every source, pulls out findings with their dates and context, marks what was replaced, lists conflicts for a person to settle, and maps findings to records. Records only use findings a person has confirmed.
 5. Write the records with `/handoff-write`, one at a time. Read each one before you go on.
