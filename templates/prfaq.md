@@ -3,6 +3,7 @@ id: PRFAQ
 title: Press release and FAQ
 part: A
 owner_side: sender
+working:
 status: draft
 owner:
 reviewed_by:

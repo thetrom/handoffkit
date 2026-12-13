@@ -8,6 +8,7 @@ Version numbers: a major change (1.0 to 2.0) changes file names, IDs or required
 
 First version.
 
+- Handoffs already in motion: `handoff_state` (not-started, in-motion, receiver-owns, done), team members and `receiver_started_on` in the manifest, and `working` on each record. Agents learn which side they act for at the start, treat unsigned gates as expected while in motion, and report contradictions once (W1, W2).
 - Works at any stage. `stage` in the manifest (design, prototype, validated, production). Record status `not-yet` with a reason, skipped by the check until a gate. Agents ask in one batch with proposed answers and turn unanswered items into open questions with defaults.
 - `tools/handoff_import.py` and the `handoff-import` skill: one-pass import of an existing glossary and decision records. Missing fields stay empty and are listed in one table.
 - Research intake (part R) for projects already under way: source inventory, findings, decision timeline, conflicts and an "as of" snapshot, with the `handoff-research` skill. Records use only findings a person confirmed as current.

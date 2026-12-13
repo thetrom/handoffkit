@@ -13,6 +13,8 @@ Run the check as often as you like, from the first empty copy to the final sign-
 
 The report starts with a progress table: for each part, how many records are ready, how many are left for later, how many items are still to do, and whether its gate is signed, can be signed, or not yet. When the package has research, a line shows how many findings a person has confirmed, how many conflicts are open, and how many sources are not read.
 
+When the manifest says `handoff_state: in-motion`, both teams are working before the gates are signed. The report names the teams and shows who is working on each record. No rule treats an unsigned gate as a problem. Gates are checked only when signed, or under `--gate`.
+
 The check is safe to run daily. It changes nothing, and it lists sources that changed after they were read (H10), so an agent can pick up drift.
 
 ## What the check script tests
@@ -23,8 +25,12 @@ The check is safe to run daily. It changes nothing, and it lists sources that ch
 | --- | --- | --- |
 | M1, M2 | error | `manifest.yaml` exists and names the product and the kit version |
 | M3 | warning | `stage` is not design, prototype, validated or production |
+| M4 | warning | `handoff_state` is not not-started, in-motion, receiver-owns or done |
+| W1 | warning | The receiver is `working` on a record while `handoff_state` is `not-started` |
+| W2 | warning | `handoff_state` says receiver-owns or done, but the matching gate is not signed |
 | F1, F2 | error | Every record has front matter with id, title, part, owner_side and a valid status (not-yet, draft, ready, needs-revision) |
 | F6 | warning | A `not-yet` record has no `reason` |
+| F7 | warning | `working` is not sender, receiver, both or none |
 | F3 | error | A `ready` record has `reviewed_by` and `reviewed_on` |
 | F5 | error or to do | The fictional example section is still in the file |
 | P1 | error or to do | Template placeholders not filled in |

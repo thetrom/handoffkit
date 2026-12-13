@@ -3,6 +3,7 @@ id: ADR-0000
 title: [Fill in the decision as a short statement]
 part: B
 owner_side: both
+working:
 status: draft
 adr_status: proposed
 decided_by:

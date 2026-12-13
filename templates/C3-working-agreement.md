@@ -3,6 +3,7 @@ id: C3
 title: Working agreement
 part: C
 owner_side: receiver
+working:
 status: draft
 owner:
 reviewed_by:

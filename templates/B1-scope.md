@@ -3,6 +3,7 @@ id: B1
 title: Scope
 part: B
 owner_side: both
+working:
 status: draft
 owner:
 reviewed_by:

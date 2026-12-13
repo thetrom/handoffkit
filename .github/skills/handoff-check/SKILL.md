@@ -16,7 +16,9 @@ The package does not need to be complete. Records in `draft` show their gaps as 
 
 ## Report to the person
 
-1. **Progress:** for each part, records ready out of total, records left for later (`not-yet`), items to do, and the gate state (signed, can be signed, not yet). Include the research line: findings confirmed by a person, open conflicts, sources not read.
+1. **Progress:** for each part, records ready out of total, records left for later (`not-yet`), items to do, and the gate state (signed, can be signed, not yet). Include the research line: findings confirmed by a person, open conflicts, sources not read. Include the handoff line: the state, the teams, and who is working on what (the "Working" column).
+   - When `handoff_state` is `in-motion`, unsigned gates are expected. Say where things stand. Do not list missing sign-offs as problems.
+   - Report rules W1 and W2 (the manifest's state contradicts the records or the gates) once, as facts for a person to fix.
 2. **Next steps for the records in progress:** the three records closest to `ready` and what each still needs.
 3. **Errors first**, grouped by record. Errors only come from `ready` records, signed gates, or `--gate`. For each: what is wrong in plain words, and the fix. Example: "REQ-004 has no acceptance criteria. Add an AC-004a in Given / When / Then form."
 4. **To do items**, grouped by record, with a count. Name the few that block the most other work (for example a missing glossary term or an open question that blocks requirements).

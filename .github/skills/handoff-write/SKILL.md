@@ -11,7 +11,7 @@ Write **one record per run**. The person reads it before the next one starts.
 ## Before you write
 
 1. Read `AGENTS.md`, the record's template in `templates/`, and its fictional example.
-2. Read the record's front matter. Check `owner_side`. Ask the person which side they are on. If the file belongs to the other side, stop and offer to add a Q-### to `C1-open-questions.md` instead.
+2. Read the record's front matter and `handoff/manifest.yaml`. Know which side you act for (see "Who you are working for" in AGENTS.md). Edit the record only if your side is its `owner_side` or is named in `working`. Otherwise stop and offer to add a Q-### to `C1-open-questions.md`. When `handoff_state` is `in-motion`, the other side may already be working in nearby records. Read their latest changes first, and do not undo them.
 3. Read what the record depends on:
    - A3 depends on `evidence.md` and A5.
    - B1 depends on A1 (keep, rewrite or drop table) and A3.

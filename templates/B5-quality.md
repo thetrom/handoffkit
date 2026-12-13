@@ -3,6 +3,7 @@ id: B5
 title: Quality requirements
 part: B
 owner_side: both
+working:
 status: draft
 owner:
 reviewed_by:

@@ -9,8 +9,19 @@ template_copied_on:            # YYYY-MM-DD
 
 sender_team:                   # optional: team that built the prototype or design (owns Part A)
 sender_lead:
+sender_members:                # optional: who works for the sender, for example "Hector and his agents"
 receiver_team:                 # team that will build the production version (owns Parts B and C)
 receiver_lead:                 # holds the pen on Part B
+receiver_members:              # optional: for example "Team Foo developers" or "agent team"
+receiver_started_on:           # YYYY-MM-DD the receiver started work, even before any gate is signed
+
+# Where the handoff stands. A person sets this. Agents read it and do not change it.
+#   not-started   only the sender is working; no receiver yet
+#   in-motion     both teams are working and gates are not all signed (expected, not a problem)
+#   receiver-owns gate B is signed; the receiver leads and the sender answers questions
+#   done          gate C is signed
+handoff_state: not-started
+state_note:                    # one line, for example "Team Foo started planning B1 before gate A"
 
 # Gates. Only a person fills these in. The check fails if a gate is signed while its records are not 'ready'.
 gate_a_signed_by:              # sender lead: Part A (Proof) is ready

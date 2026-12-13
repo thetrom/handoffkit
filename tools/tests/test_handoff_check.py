@@ -339,5 +339,45 @@ class FrictionTest(Base):
         self.assertEqual((r["findings"], r["confirmed"], r["open_conflicts"], r["sources_unread"]), (2, 1, 1, 1))
 
 
+class InMotionTest(Base):
+    """Handoffs where both teams work before anything is signed."""
+
+    def files(self):
+        return {
+            "A3-value.md": front("A3", "A", "draft", extra="working: sender\n") + "Text.\n",
+            "B1-scope.md": front("B1", "B", "draft", side="both", extra="working: receiver\n") + "Text.\n",
+        }
+
+    def test_in_motion_is_quiet(self):
+        manifest = MANIFEST + "handoff_state: in-motion\nreceiver_team: Team Foo\nreceiver_started_on: 2026-12-01\n"
+        found = hc.check(self.make(self.files(), manifest=manifest))
+        self.assertEqual([f for f in found if f.severity in {"error", "warning"}], [])
+
+    def test_receiver_working_while_not_started(self):
+        root = self.make(self.files(), manifest=MANIFEST + "handoff_state: not-started\n")
+        self.assertIn("W1", self.rules(root, "warning"))
+
+    def test_state_contradicts_gates(self):
+        root = self.make(self.files(), manifest=MANIFEST + "handoff_state: receiver-owns\n")
+        self.assertIn("W2", self.rules(root, "warning"))
+
+    def test_bad_values(self):
+        files = {"A3-value.md": front("A3", "A", "draft", extra="working: everyone\n") + "Text.\n"}
+        root = self.make(files, manifest=MANIFEST + "handoff_state: halfway\n")
+        r = self.rules(root, "warning")
+        self.assertIn("M4", r)
+        self.assertIn("F7", r)
+
+    def test_report_names_the_teams(self):
+        lines = hc.handoff_lines({"handoff_state": "in-motion", "sender_lead": "Hector", "sender_members": "Hector and his agents",
+                                  "receiver_team": "Team Foo", "receiver_started_on": "2026-12-01",
+                                  "state_note": "Team Foo started planning B1 before gate A"})
+        text = "\n".join(lines)
+        self.assertIn("Unsigned gates are expected", text)
+        self.assertIn("Hector (Hector and his agents)", text)
+        self.assertIn("Team Foo, started 2026-12-01", text)
+        self.assertIn("before gate A", text)
+
+
 if __name__ == "__main__":
     unittest.main()

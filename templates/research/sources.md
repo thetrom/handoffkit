@@ -3,6 +3,7 @@ id: SRC
 title: Source inventory
 part: R
 owner_side: sender
+working:
 status: draft
 owner:
 reviewed_by:

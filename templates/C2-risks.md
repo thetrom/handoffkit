@@ -3,6 +3,7 @@ id: C2
 title: Risks, defects and technical debt
 part: C
 owner_side: receiver
+working:
 status: draft
 owner:
 reviewed_by:

@@ -3,6 +3,7 @@ id: EVD
 title: Evidence bank
 part: A
 owner_side: sender
+working:
 status: draft
 owner:
 reviewed_by:

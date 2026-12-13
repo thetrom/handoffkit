@@ -20,7 +20,28 @@ There are two kinds of repository:
 | B. Build spec | `B1`..`B8` | Both sides. The receiver lead holds the pen. | Both leads |
 | C. Transfer | `C1`..`C4` | Receiver (C1 is shared) | Receiver lead |
 
-Each file's front matter has `owner_side`. Before you edit a file, ask the person which side they are on. Do not edit a file owned by the other side. Add a question to `C1-open-questions.md` instead.
+Each file's front matter has `owner_side` (who owns it in the end) and `working` (who is working on it now: sender, receiver, both or none). They can differ. For example, the receiver may start planning B1 before gate A is signed.
+
+## Who you are working for
+
+At the start of a session, find out which side you act for: the sender or the receiver. The person tells you, or the prompt says so (for example "I am Hector, the sender" or "You work for Team Foo, the receiver"). Ask once if neither says. Never work it out from file contents.
+
+- Edit a record only when your side is its `owner_side` or is named in `working`.
+- For any other record, add a question to `C1-open-questions.md`, or propose the change to the person.
+- When you start work on a record, you may propose adding your side to `working`. A person confirms.
+
+## Where the handoff stands
+
+`handoff/manifest.yaml` declares the teams and the state. A person sets these. Agents read them and do not change them.
+
+| `handoff_state` | Means | What agents do |
+| --- | --- | --- |
+| `not-started` | Only the sender is working | Normal sender work |
+| `in-motion` | Both teams are working before every gate is signed | Treat unsigned gates as expected. Do not ask why a gate is not signed, and do not stop work because of it. |
+| `receiver-owns` | Gate B is signed. The receiver leads. | The sender answers questions and edits only Part A |
+| `done` | Gate C is signed | Report only |
+
+A gate matters only when a person asks to sign it, or someone runs `--gate`. Until then, report where things stand and do not treat missing sign-offs as a problem. Report a contradiction only once, as a fact: for example, the receiver is working on a record while the manifest says `not-started`.
 
 ## Rules for agents
 

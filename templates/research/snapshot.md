@@ -3,6 +3,7 @@ id: SNAP
 title: Current-state snapshot
 part: R
 owner_side: sender
+working:
 status: draft
 as_of:
 owner:

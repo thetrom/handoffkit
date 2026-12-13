@@ -3,6 +3,7 @@ id: B6
 title: Design notes
 part: B
 owner_side: both
+working:
 status: draft
 owner:
 reviewed_by:

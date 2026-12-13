@@ -41,6 +41,21 @@ You can do all of this without an AI tool. The templates, the quality bar and th
 
 Set `stage: design` in the manifest. A1 Code, A2 Demo, A4 Instructions and A5 Customer validation start as `not-yet`, with a reason. Write A3 (the value claims, as hypotheses), the PRFAQ, the glossary, the decisions and the open questions. Fill in Part A as the prototype and the trial happen.
 
+## Handoffs already in motion
+
+Often the receiver starts before anything is signed. You might start a prototype yourself, run out of time, and bring in Team Foo, who start planning while you finish Part A. Tell the kit this up front, in `/handoff-start` or directly in `handoff/manifest.yaml`:
+
+```yaml
+sender_lead: Hector
+sender_members: Hector and his agents
+receiver_team: Team Foo
+receiver_started_on: 2026-12-01
+handoff_state: in-motion
+state_note: Team Foo started planning B1 before gate A
+```
+
+Each record also says who is working on it now (`working: sender`, `receiver` or `both`). Agents then treat unsigned gates as expected. They edit only records their side owns or works on, and they report where things stand without asking why nothing is signed. Tell each agent session which side it works for, for example "You work for Team Foo, the receiver."
+
 ## Run it daily
 
 `python tools/handoff_check.py` changes nothing and can run as often as you like. Run it daily (an agent, or the scheduled run in `.github/workflows/handoff-check.yml`) to see progress and drift: records that moved, new to-do items, and sources that changed after they were read. `/handoff-research` then reads only what is new.

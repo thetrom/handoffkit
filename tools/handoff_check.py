@@ -36,6 +36,8 @@ from pathlib import Path
 
 RECORD_STATUS = {"not-yet", "draft", "ready", "needs-revision"}
 STAGES = {"design", "prototype", "validated", "production"}
+HANDOFF_STATES = {"not-started", "in-motion", "receiver-owns", "done"}
+WORKING = {"sender", "receiver", "both", "none"}
 CLAIM_STATUS = {"hypothesis", "supported", "narrowed", "rejected"}
 QUESTION_STATUS = {"open", "answered", "dropped"}
 VERIFY_METHODS = {"test", "demo", "inspection", "analysis"}
@@ -233,6 +235,13 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
                 add("M2", "error", "manifest.yaml", 0, f"Manifest field '{key}' is empty.")
         if manifest.get("stage") and manifest["stage"] not in STAGES:
             add("M3", "warning", "manifest.yaml", 0, f"stage '{manifest['stage']}' is not one of {sorted(STAGES)}.")
+        hs = manifest.get("handoff_state", "")
+        if hs and hs not in HANDOFF_STATES:
+            add("M4", "warning", "manifest.yaml", 0, f"handoff_state '{hs}' is not one of {sorted(HANDOFF_STATES)}.")
+        if hs == "receiver-owns" and not all(manifest.get(k) for k in GATES["B"]["signers"]):
+            add("W2", "warning", "manifest.yaml", 0, "handoff_state is 'receiver-owns' but gate B is not signed. Sign gate B or set handoff_state to 'in-motion'.")
+        if hs == "done" and not manifest.get("gate_c_signed_by"):
+            add("W2", "warning", "manifest.yaml", 0, "handoff_state is 'done' but gate C is not signed.")
 
     docs = []
     for path in sorted(root.rglob("*.md")):
@@ -241,7 +250,7 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
             continue
         docs.append(load_doc(path, root))
 
-    records.extend((d.rel, d.front.get("part", ""), d.front.get("status", "")) for d in docs)
+    records.extend((d.rel, d.front.get("part", ""), d.front.get("status", ""), d.front.get("working", "")) for d in docs)
     all_items: dict[str, Item] = {}
     status_by_part: dict[str, list] = {p: [] for p in PARTS}
 
@@ -259,6 +268,11 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
         side = f.get("owner_side", "")
         if side and side not in OWNER_SIDES:
             add("F2", "error", doc.rel, 1, f"owner_side '{side}' is not one of {sorted(OWNER_SIDES)}.")
+        working = f.get("working", "")
+        if working and working not in WORKING:
+            add("F7", "warning", doc.rel, 1, f"working '{working}' is not one of {sorted(WORKING)}.")
+        if working in {"receiver", "both"} and manifest.get("handoff_state", "not-started") == "not-started" and not template_mode:
+            add("W1", "warning", doc.rel, 1, "The receiver is working on this record, but the manifest says handoff_state is 'not-started'. A person should set it to 'in-motion'.")
         if status == "not-yet" and not f.get("reason"):
             add("F6", "warning", doc.rel, 1, "Status is 'not-yet'. Add a one-line 'reason' to the front matter.")
         if status == "ready":
@@ -553,6 +567,31 @@ def progress(findings: list, records: list, manifest: dict) -> list:
     return rows
 
 
+STATE_TEXT = {
+    "not-started": "only the sender is working",
+    "in-motion": "both teams are working before every gate is signed. Unsigned gates are expected",
+    "receiver-owns": "the receiver leads; the sender answers questions",
+    "done": "the transfer is accepted",
+}
+
+
+def handoff_lines(manifest: dict) -> list:
+    """Who is working and where the handoff stands, as the manifest declares it."""
+    hs = manifest.get("handoff_state", "")
+    if not hs:
+        return []
+    def team(side):
+        name = manifest.get(f"{side}_team") or manifest.get(f"{side}_lead") or "not named"
+        members = manifest.get(f"{side}_members")
+        return f"{name} ({members})" if members else name
+    lines = [f"  Handoff: {hs}, {STATE_TEXT.get(hs, 'unknown state')}."]
+    lines.append(f"  Sender: {team('sender')}. Receiver: {team('receiver')}"
+                 + (f", started {manifest['receiver_started_on']}." if manifest.get("receiver_started_on") else "."))
+    if manifest.get("state_note"):
+        lines.append(f"  Note: {manifest['state_note']}")
+    return lines
+
+
 def research_summary(root: Path) -> dict:
     """Counts for the research part, read straight from its files."""
     out = {"findings": 0, "confirmed": 0, "open_conflicts": 0, "sources": 0, "sources_unread": 0}
@@ -599,14 +638,16 @@ def scorecard(root: Path, findings: list, records: list, template_mode: bool,
                        f"{research['open_conflicts']} conflicts open, {research['sources_unread']} of {research['sources']} sources not read.")
         if manifest and manifest.get("stage"):
             out.append(f"  Stage: {manifest['stage']}")
+        if manifest:
+            out.extend(handoff_lines(manifest))
         out.append("")
     if records:
-        out.append(f"{'Record':44} {'Part':5} {'Status':15} Errors  To do  Warnings")
-        for rel, part, status in records:
+        out.append(f"{'Record':44} {'Part':5} {'Status':15} {'Working':9} Errors  To do  Warnings")
+        for rel, part, status, working in records:
             e = sum(1 for f in errors if f.file == rel)
             t = sum(1 for f in todos if f.file == rel)
             w = sum(1 for f in warnings if f.file == rel)
-            out.append(f"{rel:44} {part:5} {status:15} {e:6}  {t:5}  {w:8}")
+            out.append(f"{rel:44} {part:5} {status:15} {working or '-':9} {e:6}  {t:5}  {w:8}")
         out.append("")
     by_file: dict[str, list] = {}
     for f in findings:
@@ -640,7 +681,9 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps({
             "findings": [f.__dict__ for f in findings],
-            "records": [{"file": r[0], "part": r[1], "status": r[2]} for r in records],
+            "records": [{"file": r[0], "part": r[1], "status": r[2], "working": r[3]} for r in records],
+            "handoff": {k: manifest.get(k, "") for k in ("handoff_state", "state_note", "sender_team", "sender_lead",
+                        "sender_members", "receiver_team", "receiver_lead", "receiver_members", "receiver_started_on")},
             "progress": [] if args.templates else progress(findings, records, manifest),
             "research": {} if args.templates else research_summary(root),
         }, indent=2))

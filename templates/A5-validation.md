@@ -3,6 +3,7 @@ id: A5
 title: Customer validation
 part: A
 owner_side: sender
+working:
 status: draft
 owner:
 reviewed_by:

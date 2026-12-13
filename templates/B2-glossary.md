@@ -3,6 +3,7 @@ id: B2
 title: Glossary
 part: B
 owner_side: both
+working:
 status: draft
 owner:
 reviewed_by:

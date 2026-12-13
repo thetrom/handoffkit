@@ -3,6 +3,7 @@ id: C4
 title: Transfer acceptance
 part: C
 owner_side: receiver
+working:
 status: draft
 owner:
 reviewed_by:
