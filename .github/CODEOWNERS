@@ -1,0 +1,12 @@
+# Who must review changes to each part of the package (GitHub CODEOWNERS).
+# In a product repository, replace the comments below with real GitHub users or teams.
+#
+# /handoff/A*              @sender-lead
+# /handoff/prfaq.md        @sender-lead
+# /handoff/evidence.md     @sender-lead
+# /handoff/research/       @sender-lead
+# /handoff/B*              @receiver-lead @sender-lead
+# /handoff/C*              @receiver-lead
+#
+# In the kit repository:
+* @thetrom

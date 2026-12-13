@@ -1,0 +1,30 @@
+name: Handoff check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Daily progress and drift report. Remove the # on the next two lines in a product repository.
+  # schedule:
+  #   - cron: "0 7 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the check script
+        run: python -m unittest discover -s tools/tests -v
+      - name: Check templates (kit repository)
+        if: hashFiles('handoff/manifest.yaml') == ''
+        run: python tools/handoff_check.py --templates
+      - name: Check the package (product repository)
+        if: hashFiles('handoff/manifest.yaml') != ''
+        run: python tools/handoff_check.py | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,1 @@
+Follow the rules in AGENTS.md at the root of this repository. In short: never set a record to `ready`, work on one record at a time, ask instead of guessing, record unknowns as Q-### items in C1-open-questions.md, and use the glossary terms.
