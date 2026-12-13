@@ -1,3 +1,63 @@
 # Handoff kit
 
-Templates, skills and checks for handing a prototype to a build team. First version in progress.
+A template for handing a validated prototype to the team that will build the production version. The receiving team can be developers anywhere, or a team of coding agents. The kit works with GitHub Copilot in VS Code, the Copilot CLI and the Copilot cloud agent.
+
+The kit gives you:
+
+- **Templates** for a three-part package (`templates/`).
+- **Skills** that help a person write each record, check it and fill the gaps (`.github/skills/`).
+- **A check script** that tests the package against a quality bar on every pull request (`tools/handoff_check.py`, `QUALITY-BAR.md`).
+- **Rules for agents** (`AGENTS.md`). The main rule: agents draft, people read and sign.
+
+## The package
+
+| Part | Question | Records | Written by |
+| --- | --- | --- | --- |
+| A. Proof | Is it worth building? | A1 Code, A2 Demo, A3 Value proposition, A4 Instructions, A5 Customer validation, PRFAQ, evidence bank | Sender (the prototype builder) |
+| B. Build spec | What exactly do we build? | B1 Scope, B2 Glossary, B3 Decisions, B4 Requirements, B5 Quality, B6 Design, B7 UX, B8 Test fixtures | Both sides. The receiver lead holds the pen. |
+| C. Transfer | Can the new team run with it? | C1 Open questions, C2 Risks, C3 Working agreement, C4 Transfer acceptance | Receiver |
+
+Part A follows the CDVIC format (Code, Demo, Value proposition, Instructions, Customer validation). Parts B and C add what a build team needs: testable requirements, a glossary, decision records, quality targets, open questions with defaults, and a test of the handoff itself.
+
+Every item has a stable ID (CLM, EVD, REQ, AC, QR, ADR, Q, RSK, RUN), so a customer claim can be traced to a requirement and then to a test.
+
+## Use it for a product
+
+1. On GitHub, click **Use this template** to make a new repository for your product. (Forks of a public repository must stay public. A template copy can be private.)
+2. Open the new repository in VS Code with GitHub Copilot, or in the Copilot CLI.
+3. Run the `/handoff-start` skill. It copies the templates into `handoff/` and records the kit version in `handoff/manifest.yaml`.
+4. Write the records with `/handoff-write`, one at a time. Read each one before you go on.
+5. Run `/handoff-check` (or `python tools/handoff_check.py`) to see what is missing.
+6. Use `/handoff-grill` in the handoff meeting to find what a receiving team would have to guess.
+7. A person signs each gate in `handoff/manifest.yaml` once its records are `ready`.
+
+You can do all of this without an AI tool. The templates, the quality bar and the check script work on their own.
+
+## Gates
+
+| Gate | Signed by | Means |
+| --- | --- | --- |
+| A | Sender lead | The proof is ready for the receiving team to read |
+| B | Both leads | The build spec is agreed |
+| C | Receiver lead | The transfer worked (C4 checks passed) |
+
+## Keeping up to date
+
+The kit has numbered releases (see `CHANGELOG.md`). Each product package records the version it started from. Run `/handoff-upgrade` to move to a newer version. It opens a pull request and never rewrites content a person wrote.
+
+## Repository layout
+
+```
+AGENTS.md                    rules for agents and people
+QUALITY-BAR.md               what "ready" means, rule by rule
+CHANGELOG.md                 kit versions
+templates/                   the package templates, each with a fictional example
+handoff/                     empty in the kit; your package goes here
+tools/handoff_check.py       the check (Python 3.9+, no extra packages)
+tools/tests/                 tests for the check
+.github/skills/              Copilot skills: start, write, check, grill, trace, style, upgrade
+.github/agents/              handoff-reviewer (read-only)
+.github/workflows/           runs the check on every pull request
+.github/copilot-instructions.md   points Copilot Chat on github.com to AGENTS.md
+.github/CODEOWNERS           who reviews each part
+```
