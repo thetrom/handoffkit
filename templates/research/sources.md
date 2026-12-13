@@ -17,6 +17,8 @@ updated:
 > One heading per source. "Date" is the date the source was written or last changed (YYYY-MM-DD, or "unknown"). "Read" says how much has been read: no, partial (say what was skipped) or yes. A source nobody can open stays on the list with "Read: no" and the reason.
 >
 > Types: email, chat, document, slides, spreadsheet, ticket, meeting notes, transcript, code, web page, interview, other.
+>
+> "Read on" is the date it was last read. When a source changes after that date, the check lists it as to do, so a daily run catches drift. For a series of drafts, give each draft its own entry and point older ones to the newest with "Version of: SRC-###". Older drafts can stay "Read: no" when the newest one covers them.
 
 ### SRC-001 [Fill in a short name]
 Location: [Fill in a link, a path in raw/, or where it lives and who has access]
@@ -24,6 +26,8 @@ Type: [Fill in]
 Author: [Fill in a person or team]
 Date: YYYY-MM-DD
 Read: no
+Read on:
+Version of:
 Notes:
 
 ## Fictional example

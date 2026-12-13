@@ -22,8 +22,9 @@ Write **one record per run**. The person reads it before the next one starts.
 ## While you write
 
 - Fill each section under its heading. Keep the `>` guidance lines; the person deletes them when done.
-- Ask a question when you do not know. One question at a time.
-- When the person does not know either, add a `Q-###` to C1 with owner, due date, default and what it blocks. Write the default into the record and point to the Q-###.
+- When you do not know something, collect it. Ask all the questions for this record in **one short list**, each with a proposed answer from the sources. Do not stop the draft to wait for each answer.
+- Anything the person does not answer, or that has no person to answer it, becomes a `Q-###` in C1 with owner, due date, your proposed answer as the default, and what it blocks. Write the default into the record and point to the Q-###.
+- If the record cannot be written yet (for example A2 with no prototype), set `status: not-yet` with a one-line `reason`, and say so. Do not fill it with invented content.
 - Every fact needs an `EVD-###` in `evidence.md` with a source and a "Checked on" date. Use current sources. Do not rely on memory for facts.
 - Use only glossary terms from `B2-glossary.md`. If you need a new term, propose it to the person and add it to B2.
 - Follow `.github/skills/handoff-style/style-guide.md`.

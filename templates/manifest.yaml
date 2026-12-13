@@ -1,12 +1,13 @@
 # Handoff package manifest. Keep every line as flat "key: value" so tools/handoff_check.py can read it.
 
 product:                       # name of the product or capability being handed off
+stage: design                  # design, prototype, validated or production
 package_version: 0.1.0         # your package's own version; raise it when you send a new version
 template_source: https://github.com/thetrom/handoffkit
 template_version: 0.1.0        # the kit release this package was copied from (see CHANGELOG.md)
 template_copied_on:            # YYYY-MM-DD
 
-sender_team:                   # team that built the prototype (owns Part A)
+sender_team:                   # optional: team that built the prototype or design (owns Part A)
 sender_lead:
 receiver_team:                 # team that will build the production version (owns Parts B and C)
 receiver_lead:                 # holds the pen on Part B

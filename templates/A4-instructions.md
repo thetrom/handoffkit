@@ -10,6 +10,8 @@ reviewed_on:
 updated:
 ---
 
+> **No prototype yet?** If there is no instructions for a user yet, set `status: not-yet` and add `reason: No prototype yet (design stage).` to the front matter. The check skips the record until someone runs `--gate A`.
+
 # A4. Instructions
 
 > **Purpose.** Let the intended user reach the offered version and try a useful task with the stated level of help. Describe the maturity and support actually offered.

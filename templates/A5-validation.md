@@ -10,6 +10,8 @@ reviewed_on:
 updated:
 ---
 
+> **No prototype yet?** If there is no customer trial yet, set `status: not-yet` and add `reason: No prototype yet (design stage).` to the front matter. The check skips the record until someone runs `--gate A`.
+
 # A5. Customer validation
 
 > **Purpose.** Record whether the capability creates value in real use, and how the squad responds. Write it after the trial. Customers can be internal or external users and domain experts. A demo, a developer test, a planned trial or a favorable quote alone is not validation.

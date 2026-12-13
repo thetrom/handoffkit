@@ -223,8 +223,9 @@ class ResearchTest(Base):
     def test_replaced_needs_successor(self):
         self.assertIn("H3", self.rules(self.pkg(self.fnd(status="replaced", extra="")), "error"))
 
-    def test_unconfirmed_current_is_a_warning(self):
-        self.assertIn("H6", self.rules(self.pkg(self.fnd(extra="")), "warning"))
+    def test_unconfirmed_finding_is_todo_never_error(self):
+        self.assertIn("H6", self.rules(self.pkg(self.fnd(extra="")), "todo"))
+        self.assertNotIn("H6", self.rules(self.pkg(self.fnd(extra="")), "error", gate="A"))
 
     def test_records_use_only_confirmed_current_findings(self):
         evd = {"evidence.md": front("EVD", "A") + "### EVD-001 Fact\nSource: SRC-001\nChecked on: 2026-12-10\nFrom: FND-001\n"}
@@ -251,6 +252,91 @@ class ResearchTest(Base):
     def test_snapshot_needs_as_of(self):
         root = self.make({"research/snapshot.md": front("SNAP", "R") + "Text.\n"})
         self.assertIn("H8", self.rules(root, "error"))
+
+
+class FrictionTest(Base):
+    """Fixes from the Widget Science dry run."""
+
+    def test_not_yet_records_are_skipped_until_a_gate(self):
+        text = front("A1", "A", "not-yet", extra="reason: No prototype yet.\n") + "[Fill in.]\n"
+        root = self.make({"A1-code.md": text})
+        self.assertEqual([f.rule for f in hc.check(root)], [])
+        self.assertIn("G3", self.rules(root, "error", gate="A"))
+        found, records = hc.check_package(root)
+        self.assertEqual(hc.progress(found, records, {})[0]["not_yet"], 1)
+
+    def test_not_yet_needs_reason(self):
+        root = self.make({"A1-code.md": front("A1", "A", "not-yet") + "Text.\n"})
+        self.assertIn("F6", self.rules(root, "warning"))
+
+    def test_glossary_ignores_labels_paths_research_and_allowed_words(self):
+        gl = front("B2", "B", side="both") + "### Site\nA place.\nAvoid: location, agent (as a name for the Collector)\nAllow: agent\n"
+        files = {
+            "B2-glossary.md": gl,
+            "B1-scope.md": front("B1", "B", side="both") + "Location: see /mnt/project-files/location/x.md and `location`.\nAgents run daily.\n",
+            "research/sources.md": front("SRC", "R") + "Location of the plant.\n",
+            "B6-design.md": front("B6", "B", side="both") + "Each location has labs.\nAnother location.\n",
+        }
+        found = [f for f in hc.check(self.make(files)) if f.rule == "S1"]
+        self.assertEqual([f.file for f in found], ["B6-design.md"])
+        self.assertIn("2 time(s)", found[0].message)
+
+    def test_unconfirmed_finding_in_prose(self):
+        src = front("SRC", "R") + "### SRC-001 T\nLocation: x\nType: email\nAuthor: a\nDate: unknown\nRead: yes\n"
+        fnd = front("FND", "R") + ("### FND-001 X\nKind: fact\nSource: SRC-001\nSource date: unknown\nContext: c\n"
+                                   "Status: unknown\nWhy it matters: w\nMaps to: A3\n")
+        files = {"research/sources.md": src, "research/findings.md": fnd,
+                 "A3-value.md": front("A3", "A", "draft") + "We know this from FND-001.\n"}
+        root = self.make(files)
+        self.assertIn("H7", self.rules(root, "todo"))
+        self.assertNotIn("H7", self.rules(root, "error"))
+        files["A3-value.md"] = front("A3", "A") + "We know this from FND-001.\n"
+        self.assertIn("H7", self.rules(self.make(files), "error"))
+
+    def test_maps_to_case_and_many_sources(self):
+        src = front("SRC", "R") + "".join(
+            f"### SRC-00{i} T\nLocation: x\nType: email\nAuthor: a\nDate: unknown\nRead: yes\n\n" for i in (1, 2))
+        fnd = front("FND", "R") + ("### FND-001 X\nKind: observation\nSource: SRC-001 to SRC-002\nSource date: unknown\n"
+                                   "Context: c\nStatus: current\nWhy it matters: w\nMaps to: prfaq\nConfirmed by: Ana, 2026-12-13\n")
+        root = self.make({"research/sources.md": src, "research/findings.md": fnd,
+                          "prfaq.md": front("PRFAQ", "A") + "Text.\n"})
+        self.assertEqual(self.rules(root, "error"), [])
+
+    def test_source_changed_since_read(self):
+        src = front("SRC", "R") + "### SRC-001 T\nLocation: x\nType: document\nAuthor: a\nDate: 2026-12-20\nRead: yes\nRead on: 2026-12-13\n"
+        root = self.make({"research/sources.md": src})
+        self.assertIn("H10", self.rules(root, "todo"))
+        self.assertEqual(self.rules(root, "error"), [])
+
+    def test_importer_round_trip(self):
+        import handoff_import as hi
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "GLOSSARY.md").write_text("# G\n\nIntro.\n\n## Group\n\n**Site**:\nA place.\n_Avoid_: Location, facility\n")
+        adr = tmp / "adr"
+        adr.mkdir()
+        (adr / "0001-read-only.md").write_text("# Read only\n\nStatus: accepted (Dec 12, 2026).\n\nWe read only.\n")
+        (adr / "0002-stages.md").write_text("# Three stages\n\nWe ship three.\n")
+        pkg = tmp / "handoff"
+        hi.import_glossary(tmp / "GLOSSARY.md", pkg / "B2-glossary.md", False)
+        notes = hi.import_adrs(adr, pkg / "B3-decisions", False)
+        (pkg / "manifest.yaml").write_text(MANIFEST)
+        self.assertIn("### Site", (pkg / "B2-glossary.md").read_text())
+        one = (pkg / "B3-decisions" / "ADR-0001-read-only.md").read_text()
+        self.assertIn("decided_on: 2026-12-12", one)
+        self.assertIn("adr_status: accepted", one)
+        self.assertIn("decided_by:\n", one)  # never invented
+        self.assertTrue(any("ADR-0002" in n and "decided_on" in n for n in notes))
+        found = hc.check(pkg)
+        self.assertEqual([f for f in found if f.severity == "error"], [])
+        self.assertIn("D1", [f.rule for f in found if f.severity == "todo"])
+
+    def test_research_summary_counts(self):
+        src = front("SRC", "R") + "### SRC-001 T\nLocation: x\nType: email\nAuthor: a\nDate: unknown\nRead: no\n"
+        fnd = front("FND", "R") + "### FND-001 X\nStatus: unknown\n\n### FND-002 Y\nStatus: current\nConfirmed by: Ana\n"
+        con = front("CON", "R") + "### CON-001 Z\nBetween: FND-001, FND-002\nStatus: open\n"
+        root = self.make({"research/sources.md": src, "research/findings.md": fnd, "research/conflicts.md": con})
+        r = hc.research_summary(root)
+        self.assertEqual((r["findings"], r["confirmed"], r["open_conflicts"], r["sources_unread"]), (2, 1, 1, 1))
 
 
 if __name__ == "__main__":

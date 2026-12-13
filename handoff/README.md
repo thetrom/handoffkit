@@ -8,4 +8,8 @@ In a product repository, the `handoff-start` skill copies the templates here and
 cp -r templates/. handoff/
 ```
 
-Then delete `handoff/B3-decisions/ADR-0000-template.md` once you have written your first decision.
+Then:
+
+- Delete the "## Fictional example" section at the end of each copied record. The examples stay in `templates/`.
+- Fill in `handoff/manifest.yaml`, including `stage`.
+- Delete `handoff/B3-decisions/ADR-0000-template.md` once you have written or imported your first decision.

@@ -10,6 +10,8 @@ reviewed_on:
 updated:
 ---
 
+> **No prototype yet?** If there is no code yet, set `status: not-yet` and add `reason: No prototype yet (design stage).` to the front matter. The check skips the record until someone runs `--gate A`.
+
 # A1. Code
 
 > **Purpose.** Show that one identified build of the prototype works for its bounded scope. "Code" means the working software or system, and more than a repository link. This record does not claim the product is ready for general use.

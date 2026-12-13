@@ -4,7 +4,7 @@ Rules for any coding agent (and any person) working in this repository.
 
 ## What this repository is
 
-The handoff kit: templates, skills and a check script for handing a validated prototype to the team that builds the production version. The receiving team may be people or a team of agents.
+The handoff kit: templates, skills and a check script for handing a product to the team that builds the production version. The product can be at any stage, from design notes to a validated prototype. The receiving team may be people or a team of agents.
 
 There are two kinds of repository:
 
@@ -25,13 +25,14 @@ Each file's front matter has `owner_side`. Before you edit a file, ask the perso
 ## Rules for agents
 
 1. **Never set `status: ready`.** Only a person does that, and they add `reviewed_by` and `reviewed_on`. Never fill in a `gate_*` line in the manifest.
-2. **Work on one record at a time.** After each record, stop. Show the person what you changed and what is still missing, and wait for them to read it.
-3. **Do not guess.** When you do not know something, ask the person. If they do not know either, add a `Q-###` to C1 with an owner, a due date and a default.
-4. **Do not invent evidence.** Every fact needs an `EVD-###` entry with a source and the date it was checked. Use current sources, not memory.
-5. **Use stable IDs and never reuse one.** Prefixes: CLM, EVD, RUN, REQ, AC (`AC-###a`), QR, ADR (`ADR-####`), Q, RSK, and for research SRC, FND, CON.
-6. **Use glossary terms only.** `handoff/B2-glossary.md` lists each term and the words to avoid.
-7. **Keep guidance and examples out of finished records.** Lines that start with `>` are template guidance. Delete the "Fictional example" section once a record has real content.
-8. **Use only confirmed research.** A record may use a finding (FND-###) only when its status is "current" and a person has filled in "Confirmed by". Never mark a finding current or replaced yourself, and never settle a conflict. Never invent a link between findings or between a finding and a record.
+2. **Write one record at a time.** After each record, stop. Show the person what you changed and what is still missing, and wait for them to read it. Imports and research steps may cover many items in one pass.
+3. **Start from what exists. Do not guess and do not invent.** Leave a field empty, or set a record to `not-yet` with a reason, rather than fill it with something no source supports.
+4. **Ask few questions, in one batch.** Put your questions in one short list, each with a proposed answer from the sources. Anything the person does not answer becomes a `Q-###` in C1 with your proposed answer as its default, and you keep going. With no person present, write the Q-### items and continue.
+5. **Do not invent evidence.** Every fact needs an `EVD-###` entry with a source and the date it was checked. Use current sources, not memory.
+6. **Use stable IDs and never reuse one.** Prefixes: CLM, EVD, RUN, REQ, AC (`AC-###a`), QR, ADR (`ADR-####`), Q, RSK, and for research SRC, FND, CON.
+7. **Use glossary terms only.** `handoff/B2-glossary.md` lists each term and the words to avoid.
+8. **Keep guidance and examples out of finished records.** Lines that start with `>` are template guidance. Delete the "Fictional example" section once a record has real content.
+9. **Use only confirmed research.** A record may use a finding (FND-###) only when its status is "current" and a person has filled in "Confirmed by". Never mark a finding current or replaced yourself, and never settle a conflict. Never invent a link between findings or between a finding and a record.
 
 ## Writing style
 
@@ -43,20 +44,27 @@ Follow `.github/skills/handoff-style/style-guide.md`. In short: say who does wha
 python tools/handoff_check.py              # progress report for handoff/ (any stage)
 python tools/handoff_check.py --gate A     # could gate A be signed now? (A, B or C)
 python tools/handoff_check.py --templates  # check templates/ (kit repo)
+python tools/handoff_import.py glossary FILE   # import an existing glossary into B2
+python tools/handoff_import.py adr FOLDER      # import existing decision records into B3
 python tools/handoff_check.py --json       # findings as JSON
 python -m unittest discover -s tools/tests # tests for the check script
 ```
 
 Python 3.9 or later. No extra packages.
 
-The check works at every stage. Gaps in records that are still `draft` show as TO DO and do not fail. Gaps in `ready` records, or in any record under `--gate`, are errors.
+The check works at every stage, and an agent can run it daily to catch drift. Records set to `not-yet` (with a reason) are skipped. Gaps in records that are still `draft` show as TO DO and do not fail. Gaps in `ready` records, or in any record under `--gate`, are errors.
+
+## Stages
+
+`handoff/manifest.yaml` has a `stage`: design, prototype, validated or production. At the design stage there is no code, demo or trial, so A1, A2, A4 and A5 start as `not-yet`. That is expected and does not count against the package until someone runs `--gate A`.
 
 ## Skills
 
 | Skill | Use it to |
 | --- | --- |
 | `handoff-start` | Create the package in a product repository |
-| `handoff-research` | Gather and sort material from many sources for a project already under way |
+| `handoff-research` | Gather and sort material from many sources for a project already under way, and refresh it to catch drift |
+| `handoff-import` | Bring an existing glossary and decision records in, in one pass |
 | `handoff-write` | Draft or improve one record |
 | `handoff-check` | Run the check and explain the gaps |
 | `handoff-grill` | Ask hard questions about one part and record the answers |

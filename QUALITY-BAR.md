@@ -6,11 +6,14 @@ This page says what "good enough to hand off" means. The check script (`tools/ha
 
 Run the check as often as you like, from the first empty copy to the final sign-off. It never needs the whole package to be in place.
 
+- **Records left for later on purpose** (`not-yet`, with a one-line `reason`) are skipped. Use this for Part A records at the design stage, when there is no code, demo or trial yet. They show in the progress table as "not yet".
 - **Records you are still writing** (`draft` or `needs-revision`) get every check. A gap shows as **TO DO** and does not fail the run, so the pull request stays green while work goes on.
 - **Records marked `ready`** are held to the full bar. A gap is an **ERROR** and fails the run.
 - **Before you sign a gate**, run `python tools/handoff_check.py --gate A` (or B, or C). Every record in that gate's parts is then held to the full bar, and any record that is not `ready` is an error.
 
-The report starts with a progress table: for each part, how many records are ready, how many items are still to do, and whether its gate is signed, can be signed, or not yet.
+The report starts with a progress table: for each part, how many records are ready, how many are left for later, how many items are still to do, and whether its gate is signed, can be signed, or not yet. When the package has research, a line shows how many findings a person has confirmed, how many conflicts are open, and how many sources are not read.
+
+The check is safe to run daily. It changes nothing, and it lists sources that changed after they were read (H10), so an agent can pick up drift.
 
 ## What the check script tests
 
@@ -19,7 +22,9 @@ The report starts with a progress table: for each part, how many records are rea
 | Rule | Severity | What it checks |
 | --- | --- | --- |
 | M1, M2 | error | `manifest.yaml` exists and names the product and the kit version |
-| F1, F2 | error | Every record has front matter with id, title, part, owner_side and a valid status |
+| M3 | warning | `stage` is not design, prototype, validated or production |
+| F1, F2 | error | Every record has front matter with id, title, part, owner_side and a valid status (not-yet, draft, ready, needs-revision) |
+| F6 | warning | A `not-yet` record has no `reason` |
 | F3 | error | A `ready` record has `reviewed_by` and `reviewed_on` |
 | F5 | error or to do | The fictional example section is still in the file |
 | P1 | error or to do | Template placeholders not filled in |
@@ -39,16 +44,17 @@ The report starts with a progress table: for each part, how many records are rea
 | K1 | error or to do | A risk has no owner, impact or next step |
 | D1 | error or to do | A decision record has no status, decider, date, or "receiver may change" value |
 | T1 | warning | A claim has no requirement that delivers it |
-| S1 | warning | A file uses a word the glossary says to avoid |
+| S1 | warning | A file uses a word the glossary says to avoid. One warning per word per file. Research files, evidence, headings, field labels, paths, links and code are skipped. Words on an `Allow:` line in B2 are not checked. |
 | H1 | error or to do | A source has no location, type, author, valid date, or "Read" value |
-| H2 | error or to do | A finding has no valid kind, single source, source date, status, context, "why it matters" or "maps to", or maps to a record that does not exist |
+| H2 | error or to do | A finding has no valid kind, source, source date, status, context, "why it matters" or "maps to", or maps to a record that does not exist |
 | H3 | error or to do | A replaced finding does not name what replaced it |
 | H4 | error or to do | A conflict names fewer than two findings, or is resolved with no decision and decider |
 | H5 | error or to do | A conflict is still open |
-| H6 | warning | A current finding has no "Confirmed by" yet |
-| H7 | error or to do | A record uses a finding that is not confirmed as current |
+| H6 | to do | A finding has no "Confirmed by" yet. It never blocks a gate by itself. |
+| H7 | error or to do | A record uses a finding, in a field or in its text, that a person has not confirmed as current. To do while the record is a draft. |
 | H8 | error or to do | The snapshot has no `as_of` date |
 | H9 | warning | Records that no finding supports (add a Q-### for each one research should fill) |
+| H10 | to do | A source changed after it was last read |
 | G1, G2 | error | A gate is partly signed, or signed while its records are not `ready` |
 | G3 | error | Under `--gate`, a record in the gate's parts is not `ready` |
 

@@ -1,6 +1,6 @@
 # Handoff kit
 
-A template for handing a validated prototype to the team that will build the production version. The receiving team can be developers anywhere, or a team of coding agents. The kit works with GitHub Copilot in VS Code, the Copilot CLI and the Copilot cloud agent.
+A template for handing a product to the team that will build the production version. It works at any stage: design notes with no code yet, a prototype, a validated prototype, or a project already under way. The receiving team can be developers anywhere, or a team of coding agents. The kit works with GitHub Copilot in VS Code, the Copilot CLI and the Copilot cloud agent.
 
 The kit gives you:
 
@@ -26,14 +26,24 @@ Every item has a stable ID (CLM, EVD, REQ, AC, QR, ADR, Q, RSK, RUN), so a custo
 
 1. On GitHub, click **Use this template** to make a new repository for your product. (Forks of a public repository must stay public. A template copy can be private.)
 2. Open the new repository in VS Code with GitHub Copilot, or in the Copilot CLI.
-3. Run the `/handoff-start` skill. It copies the templates into `handoff/` and records the kit version in `handoff/manifest.yaml`.
+3. Run the `/handoff-start` skill. It copies the templates into `handoff/`, records the stage and the kit version in `handoff/manifest.yaml`, and imports an existing glossary and decision records if you have them (`/handoff-import`).
 4. For a project already under way, run `/handoff-research` first. It lists every source, pulls out findings with their dates and context, marks what was replaced, lists conflicts for a person to settle, and maps findings to records. Records only use findings a person has confirmed.
 5. Write the records with `/handoff-write`, one at a time. Read each one before you go on.
 6. Run `/handoff-check` (or `python tools/handoff_check.py`) at any time to see progress and what is missing. Gaps in records you are still writing show as "to do" and do not fail the check.
 7. Use `/handoff-grill` in the handoff meeting to find what a receiving team would have to guess.
 8. Before signing a gate, run `python tools/handoff_check.py --gate A` (or B, or C). It holds that gate's records to the full bar. A person then signs the gate in `handoff/manifest.yaml`.
 
+Start with what you have. Records you cannot write yet stay `not-yet` or `draft`, and the check lists what is left as "to do" without failing. Agents ask their questions in one short list with proposed answers. Anything nobody answers becomes an open question with a default, and the work goes on.
+
 You can do all of this without an AI tool. The templates, the quality bar and the check script work on their own.
+
+## No prototype yet?
+
+Set `stage: design` in the manifest. A1 Code, A2 Demo, A4 Instructions and A5 Customer validation start as `not-yet`, with a reason. Write A3 (the value claims, as hypotheses), the PRFAQ, the glossary, the decisions and the open questions. Fill in Part A as the prototype and the trial happen.
+
+## Run it daily
+
+`python tools/handoff_check.py` changes nothing and can run as often as you like. Run it daily (an agent, or the scheduled run in `.github/workflows/handoff-check.yml`) to see progress and drift: records that moved, new to-do items, and sources that changed after they were read. `/handoff-research` then reads only what is new.
 
 ## Gates
 
@@ -56,8 +66,9 @@ CHANGELOG.md                 kit versions
 templates/                   the package templates, each with a fictional example
 handoff/                     empty in the kit; your package goes here
 tools/handoff_check.py       the check (Python 3.9+, no extra packages)
+tools/handoff_import.py      one-pass import of an existing glossary and decision records
 tools/tests/                 tests for the check
-.github/skills/              Copilot skills: start, research, write, check, grill, trace, style, upgrade
+.github/skills/              Copilot skills: start, research, import, write, check, grill, trace, style, upgrade
 .github/agents/              handoff-reviewer (read-only)
 .github/workflows/           runs the check on every pull request
 .github/copilot-instructions.md   points Copilot Chat on github.com to AGENTS.md

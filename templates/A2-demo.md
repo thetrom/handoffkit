@@ -10,6 +10,8 @@ reviewed_on:
 updated:
 ---
 
+> **No prototype yet?** If there is no demo yet, set `status: not-yet` and add `reason: No prototype yet (design stage).` to the front matter. The check skips the record until someone runs `--gate A`.
+
 # A2. Demo
 
 > **Purpose.** Give a demonstration of one representative task that a reviewer can inspect and repeat. A demo shows observed behavior. It does not show customer value or scientific value.

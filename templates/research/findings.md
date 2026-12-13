@@ -15,8 +15,8 @@ updated:
 > **Steps 2 and 5.** One finding per heading: a single fact, decision, promise, requirement, risk, question or status, taken from one source. Write it in your own words. Keep exact numbers, names and dates.
 >
 > Fields:
-> - **Kind:** fact, decision, promise, requirement, risk, question or status.
-> - **Source:** one SRC-###. **Source date:** the date of the passage, which can differ from the source's date.
+> - **Kind:** fact, decision, promise, requirement, risk, question, status or observation (a pattern seen across several sources).
+> - **Source:** the SRC-### it came from. An observation can list several, or a range such as "SRC-002 to SRC-013". **Source date:** the date of the passage, which can differ from the source's date.
 > - **Context:** what comes before and after, so a reader can judge it without opening the source.
 > - **Status:** current, replaced or unknown. A replaced finding names what replaced it in "Replaced by". Never delete a replaced finding.
 > - **Why it matters:** one or two plain sentences for the receiving team.
