@@ -63,8 +63,8 @@ Set `stage: design` in the manifest. A1 Code, A2 Demo, A4 Instructions and A5 Cu
 Often the receiver starts before anything is signed. You might start a prototype yourself, run out of time, and bring in Team Foo, who start planning while you finish Part A. Tell the kit this up front, in `/handoff-start` or directly in `handoff/manifest.yaml`:
 
 ```yaml
-sender_lead: Hector
-sender_members: Hector and his agents
+sender_lead: Dana
+sender_members: Dana and their agents
 receiver_team: Team Foo
 receiver_started_on: 2026-12-01
 handoff_state: in-motion
@@ -72,6 +72,10 @@ state_note: Team Foo started planning B1 before gate A
 ```
 
 Each record also says who is working on it now (`working: sender`, `receiver` or `both`). Agents then treat unsigned gates as expected. They edit only records their side owns or works on, and they report where things stand without asking why nothing is signed. Tell each agent session which side it works for, for example "You work for Team Foo, the receiver."
+
+## Roles, not names
+
+Records never name people. They say `decided_by: sender-lead`, `Owner: receiver-lead` or `Confirmed by: writer, 2026-12-13`. The manifest says once who fills each role (`sender_lead: Dana`, `writer: Dana's agents`). When someone new takes a role, you change one manifest line and every record stays correct. Add a role with a line such as `role_ml_lead: Sam`, then write `Owner: ml-lead`. The check warns when a record names a person instead of a role. Gate sign-offs are the one place a person signs by name.
 
 ## Run it daily
 

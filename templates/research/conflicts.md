@@ -30,5 +30,5 @@ Decided by:
 Between: FND-015, FND-021
 Status: resolved
 Decision: The receiving team owns support from 2027-03-01. The sender answers questions until then.
-Decided by: Hector, 2026-12-11
+Decided by: sender-lead, 2026-12-11
 ```

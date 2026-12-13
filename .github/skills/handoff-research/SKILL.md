@@ -27,9 +27,9 @@ The files fix the **shape of the output**: fields, statuses and IDs. They do not
 
 Do one step per run, then stop and show the person. They read the output before the next step.
 
-**1. Inventory** (`sources.md`). Ask the person for the list of sources and where each lives. Add any source you find referenced inside another source. For each, fill in location, type, author, date and "Read: no". When you read a source later, set "Read on" to today. Draw no conclusions. Show the list, sorted by date, and point out duplicates, very old items, and sources you cannot open.
+**1. Inventory** (`sources.md`). Ask the person for the list of sources and where each lives. Add any source you find referenced inside another source. For each, fill in location, type, author, date and "Read: no". Do not list an imported glossary or decision folder here: those are records already. For a series of drafts, add each draft and point older ones to the newest with "Version of". When you read a source later, set "Read on" to today. Draw no conclusions. Show the list, sorted by date, and point out duplicates, very old items, and sources you cannot open.
 
-**2. Extract** (`findings.md`). Work through the sources a few at a time, oldest first, in the order the person agrees. For each source, write its findings and update "Read". Set "Status: unknown" unless the source itself says a finding is current or replaced. Leave "Confirmed by" empty. After each batch, show the findings and ask the person to confirm or correct their status.
+**2. Extract** (`findings.md`). Work through the sources a few at a time, oldest first, in the order the person agrees. For each source, write its findings and update "Read". Set "Status: unknown" unless the source itself says a finding is current or replaced. Leave "Confirmed by" empty. After each batch, show the findings and ask the person to confirm or correct their status. The person can confirm a whole batch in one line under the findings heading: "Confirmed: FND-001 to FND-024 except FND-007 by sender-lead, 2026-12-13". Propose that line with the exceptions you think need a closer look. Never add the line yourself.
 
 **3. Timeline** (`timeline.md`). Put decisions, promises and status changes in date order. Where a later finding clearly overrides an earlier one, propose "replaced" for the earlier one and show the pair. Change the status only after the person agrees.
 
@@ -37,7 +37,7 @@ Do one step per run, then stop and show the person. They read the output before 
 
 **5. Map** (`findings.md`, "Maps to"). Confirm the mapping of each current finding with the person. Run `python tools/handoff_check.py` and read rule H9: it lists records no finding supports. For each such record that the project should already have answers for, add a Q-### to `C1-open-questions.md` with an owner and a default.
 
-**Refresh** (any time, or daily, to catch drift). Run `python tools/handoff_check.py` and read rule H10: sources changed after they were last read. Ask the person for any new sources. Read only what is new or changed, add findings with "Status: unknown", and propose "replaced" for older findings the new material overrides. Do not rewrite findings a person already confirmed. Report what changed since the last run in a short list.
+**Refresh** (any time, or daily, to catch drift). Run `python tools/handoff_check.py` and read rule H10: sources changed after they were last read. When a Location is a file or folder in reach, H10 compares the file's own last change with "Read on", so an edited file shows up even if nobody updated its "Date". Ask the person for any new sources. Read only what is new or changed, add findings with "Status: unknown", and propose "replaced" for older findings the new material overrides. Do not rewrite findings a person already confirmed. Report what changed since the last run in a short list.
 
 **Snapshot** (`snapshot.md`, for a project already under way). Write what has already been handed over and to whom, what is in flight, and what was promised, each with its findings. Set `as_of` to the date the snapshot describes.
 

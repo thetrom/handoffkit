@@ -4,6 +4,19 @@ Product repositories record the kit version they started from in `handoff/manife
 
 Version numbers: a major change (1.0 to 2.0) changes file names, IDs or required fields, so existing packages need edits. A minor change (1.0 to 1.1) adds optional sections, rules that only warn, or new skills. A patch (1.0.0 to 1.0.1) fixes wording.
 
+## 0.2.0 (2026-12-13)
+
+Roles instead of names, and fixes from the second dry run. Minor version: new rules only warn, and existing packages work unchanged.
+
+- **Roles, not names.** Records name a role (sender-lead, sender-team, writer, receiver-lead, receiver-team, or a custom `role_<name>` from the manifest) in `owner`, `reviewed_by`, `decided_by`, and the Owner, Confirmed by and Decided by fields. The manifest maps each role to a person once, so a change of person is a one-line edit. New warnings N1 (a record names a mapped person) and N2 (a value is not a role). Gate sign-offs stay by name. New manifest line `writer:`.
+- **Gate A at the design stage.** With `stage: design`, records set to `not-yet` with a reason count as done, so gate A can be signed for a design.
+- **Import reads "Decided by".** `tools/handoff_import.py adr` fills `decided_by` with the role the manifest maps to the named person, and `decided_on` from a date in that line. Unmapped names are listed, never written into the record. Imports set `working` (`--working`, default sender) and keep a value already in a replaced file. The glossary's opening description goes under `## About` instead of guidance lines.
+- **Batch confirm.** One line in findings.md, "Confirmed: FND-001 to FND-024 except FND-007 by sender-lead, 2026-12-13", confirms many findings at once.
+- **Drift reads the files.** H10 compares a source file's (or folder's) last change with "Read on", which may include a time. It falls back to the source's Date.
+- **Quieter glossary check (S1).** Skips a word inside a longer glossary term, lines under "considered" or "rejected" options headings, B2 and C1.
+- **Smaller fixes.** Template entries still headed "[Fill in" are not counted. Older drafts marked "Version of" don't count as unread. "Due: not set" is allowed. H9 skips receiver records while no receiver is named. "Maps to" accepts file names such as evidence or snapshot. "Checked on" may carry a note after the date.
+- **Agent rules.** An unattended run may draft several records, left as draft and reported in one list. The product's own style guide wins over the kit's. Imported glossaries and decision records are records, not research sources. handoff-start runs the import before it sets `working`.
+
 ## 0.1.0 (2026-12-12)
 
 First version.

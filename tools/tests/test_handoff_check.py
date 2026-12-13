@@ -369,15 +369,149 @@ class InMotionTest(Base):
         self.assertIn("F7", r)
 
     def test_report_names_the_teams(self):
-        lines = hc.handoff_lines({"handoff_state": "in-motion", "sender_lead": "Hector", "sender_members": "Hector and his agents",
+        lines = hc.handoff_lines({"handoff_state": "in-motion", "sender_lead": "Dana", "sender_members": "Dana and their agents",
                                   "receiver_team": "Team Foo", "receiver_started_on": "2026-12-01",
                                   "state_note": "Team Foo started planning B1 before gate A"})
         text = "\n".join(lines)
         self.assertIn("Unsigned gates are expected", text)
-        self.assertIn("Hector (Hector and his agents)", text)
+        self.assertIn("Dana (Dana and their agents)", text)
         self.assertIn("Team Foo, started 2026-12-01", text)
         self.assertIn("before gate A", text)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RolesAndDryRun2Test(Base):
+    """Roles instead of names, and fixes from the second dry run."""
+
+    SRC = "### SRC-001 T\nLocation: x\nType: email\nAuthor: a\nDate: unknown\nRead: yes\n"
+
+    def fnd(self, n, status="unknown", confirmed=""):
+        return (f"### FND-{n} X\nKind: fact\nSource: SRC-001\nSource date: unknown\nContext: c\n"
+                f"Status: {status}\nWhy it matters: w\nMaps to: none\nConfirmed by: {confirmed}\n\n")
+
+    def test_roles_pass_and_names_warn(self):
+        manifest = MANIFEST + "sender_lead: Dana\nrole_ml_lead: Sam\n"
+        rec = front("B3", "B", "draft", side="both") + "### Q-001 X\nOwner: {}\nDue: not set\nStatus: open\nDefault: d\nBlocks: nothing\n"
+        for value, expected in (("sender-lead", []), ("Receiver lead", []), ("ml-lead", []), ("not set", []),
+                                ("Dana", ["N1"]), ("Sam, 2026-12-13", ["N1"]), ("Pat", ["N2"])):
+            root = self.make({"C1-open-questions.md": rec.format(value)}, manifest=manifest)
+            got = [r for r in self.rules(root) if r in ("N1", "N2")]
+            self.assertEqual(got, expected, value)
+
+    def test_front_matter_role(self):
+        manifest = MANIFEST + "writer: Dana\n"
+        root = self.make({"A1-code.md": front("A1", "A", "draft", extra="owner: Dana\n") + "Text.\n"}, manifest=manifest)
+        msgs = [f.message for f in hc.check(root) if f.rule == "N1"]
+        self.assertTrue(msgs and "writer" in msgs[0])
+
+    def test_design_stage_gate_a_passes_with_not_yet(self):
+        manifest = MANIFEST + "stage: design\n"
+        files = {"A1-code.md": front("A1", "A", "not-yet", extra="reason: No prototype yet.\n") + "[Fill in.]\n",
+                 "A3-value.md": front("A3", "A") + "Text.\n"}
+        root = self.make(files, manifest=manifest)
+        self.assertEqual(self.rules(root, "error", gate="A"), [])
+        found, records = hc.check_package(root, gate="A")
+        row = [p for p in hc.progress(found, records, {"stage": "design"}) if p["part"] == "A"][0]
+        self.assertIn("can be signed", str(row))
+        # At the prototype stage the same not-yet record still blocks the gate.
+        root = self.make(files, manifest=MANIFEST + "stage: prototype\n")
+        self.assertIn("G3", self.rules(root, "error", gate="A"))
+
+    def test_template_stub_entries_are_not_items(self):
+        text = front("C2", "C", "draft", side="receiver") + "### RSK-001 [Fill in the risk in one sentence]\nOwner: [Fill in]\n"
+        root = self.make({"C2-risks.md": text})
+        self.assertNotIn("K1", self.rules(root))
+
+    def test_batch_confirm_with_except(self):
+        fnd = (front("FND", "R", "draft") + "Confirmed: FND-001 to FND-003 except FND-002 by sender-lead, 2026-12-13\n\n"
+               + "".join(self.fnd(f"00{i}") for i in (1, 2, 3)))
+        root = self.make({"research/sources.md": front("SRC", "R", "draft") + self.SRC, "research/findings.md": fnd})
+        h6 = [f.message for f in hc.check(root) if f.rule == "H6"]
+        self.assertEqual(len(h6), 1)
+        self.assertIn("FND-002", h6[0])
+        self.assertEqual(hc.research_summary(root)["confirmed"], 2)
+
+    def test_drift_reads_the_source_file(self):
+        root = self.make({})
+        src_file = root / "notes.md"
+        src_file.write_text("x")
+        import os
+        old = 1765000000  # 2025-12-06
+        os.utime(src_file, (old, old))
+        text = front("SRC", "R", "draft") + f"### SRC-001 T\nLocation: {src_file}\nType: document\nAuthor: a\nDate: 2025-01-01\nRead: yes\nRead on: 2026-01-01\n"
+        (root / "research").mkdir()
+        (root / "research" / "sources.md").write_text(text)
+        self.assertNotIn("H10", self.rules(root))
+        new = 1797000000  # 2026-12-11
+        os.utime(src_file, (new, new))
+        self.assertIn("H10", self.rules(root, "todo"))
+
+    def test_draft_series_is_not_unread(self):
+        src = front("SRC", "R", "draft") + self.SRC + "\n### SRC-002 Draft 1\nLocation: x\nType: document\nAuthor: a\nDate: unknown\nRead: no\nVersion of: SRC-001\n"
+        root = self.make({"research/sources.md": src})
+        self.assertEqual(hc.research_summary(root)["sources_unread"], 0)
+
+    def test_maps_to_file_names(self):
+        fnd = front("FND", "R") + self.fnd("001", "current", "sender-lead, 2026-12-13").replace("Maps to: none", "Maps to: evidence, snapshot")
+        root = self.make({"research/sources.md": front("SRC", "R") + self.SRC, "research/findings.md": fnd,
+                          "evidence.md": front("EVD", "A") + "Text.\n",
+                          "research/snapshot.md": front("SNAP", "R", extra=REVIEWED + "as_of: 2026-12-13\n") + "Text.\n"})
+        self.assertNotIn("H2", self.rules(root))
+
+    def test_h9_skips_receiver_records_without_receiver(self):
+        fnd = front("FND", "R") + self.fnd("001", "current", "sender-lead, 2026-12-13").replace("Maps to: none", "Maps to: A3")
+        files = {"research/sources.md": front("SRC", "R") + self.SRC, "research/findings.md": fnd,
+                 "A3-value.md": front("A3", "A") + "Text.\n",
+                 "C3-working-agreement.md": front("C3", "C", side="receiver") + "Text.\n"}
+        msgs = [f.message for f in hc.check(self.make(files)) if f.rule == "H9"]
+        self.assertFalse(any("C3" in m for m in msgs))
+        msgs = [f.message for f in hc.check(self.make(files, manifest=MANIFEST + "receiver_team: Team Foo\n")) if f.rule == "H9"]
+        self.assertTrue(any("C3" in m for m in msgs))
+
+    def test_inherited_check_date(self):
+        root = self.make({"evidence.md": front("EVD", "A") + "### EVD-001 F\nSource: s\nChecked on: 2026-12-11 (from FND-004)\n"})
+        self.assertNotIn("E2", self.rules(root))
+
+    def test_glossary_masks_multiword_terms_and_skips_options(self):
+        gl = front("B2", "B", side="both") + "### Long-running agent\nA thing.\n\n### Collector\nReads data.\nAvoid: agent\n"
+        files = {"B2-glossary.md": gl,
+                 "B6-design.md": front("B6", "B", side="both") + "The long-running agent works.\n\n## Options considered\n\nAn agent was rejected.\n",
+                 "C1-open-questions.md": front("C1", "C", side="both") + "Should we say agent?\n",
+                 "B1-scope.md": front("B1", "B", side="both") + "An agent runs.\n"}
+        found = [f.file for f in hc.check(self.make(files)) if f.rule == "S1"]
+        self.assertEqual(found, ["B1-scope.md"])
+
+    def test_importer_reads_decided_by_and_maps_roles(self):
+        import handoff_import as hi
+        tmp = Path(tempfile.mkdtemp())
+        adr = tmp / "adr"
+        adr.mkdir()
+        (adr / "0001-a.md").write_text("# A\n\nStatus: accepted.\nDecided by: Dana (confirmed for now, Dec 12, 2026; in review).\n\nBody.\n")
+        (adr / "0002-b.md").write_text("# B\n\nStatus: accepted.\nDecided by: Pat, 2026-12-10.\n\nBody.\n")
+        notes = hi.import_adrs(adr, tmp / "out", False, "sender", {"writer": "Dana"})
+        one = (tmp / "out" / "ADR-0001-a.md").read_text()
+        self.assertIn("decided_by: writer", one)
+        self.assertIn("decided_on: 2026-12-12", one)
+        self.assertIn("working: sender", one)
+        self.assertNotIn("Dana", one)
+        two = (tmp / "out" / "ADR-0002-b.md").read_text()
+        self.assertIn("decided_by:\n", two)
+        self.assertIn("decided_on: 2026-12-10", two)
+        self.assertNotIn("Pat", two)
+        self.assertTrue(any("ADR-0002" in n and "'Pat'" in n for n in notes))
+        # A working value set before a forced re-import is kept.
+        (tmp / "out" / "ADR-0001-a.md").write_text(one.replace("working: sender", "working: both"))
+        hi.import_adrs(adr, tmp / "out", True, "sender", {"writer": "Dana"})
+        self.assertIn("working: both", (tmp / "out" / "ADR-0001-a.md").read_text())
+
+    def test_importer_keeps_product_description(self):
+        import handoff_import as hi
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "G.md").write_text("# G\n\nThe product reads lab data.\n\n## Group\n\n**Site**:\nA place.\n")
+        hi.import_glossary(tmp / "G.md", tmp / "B2.md", False)
+        text = (tmp / "B2.md").read_text()
+        self.assertIn("## About\n\nThe product reads lab data.", text)
+        self.assertNotIn("> From the source", text)

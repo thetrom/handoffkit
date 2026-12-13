@@ -22,7 +22,12 @@ updated:
 > - **Status:** current, replaced or unknown. A replaced finding names what replaced it in "Replaced by". Never delete a replaced finding.
 > - **Why it matters:** one or two plain sentences for the receiving team.
 > - **Maps to:** the handoff records it supports (for example A3, B4, C1), or "none" when it fits no record. "none" is a valid answer.
-> - **Confirmed by:** the person who confirmed the status, and the date. Records use a finding only after this is filled in.
+> - **Confirmed by:** the role of the person who confirmed the status (such as sender-lead), and the date. Records use a finding only after this is filled in.
+>
+> To confirm many findings at once, a person adds one line under this heading, for example
+> "Confirmed: FND-001 to FND-024 except FND-007, FND-013 by sender-lead, 2026-12-13".
+> The check then reads those findings as confirmed and, where Status is unknown, as current.
+> Findings named after "except" stay as they are, for the person to settle one by one.
 
 ### FND-001 [Fill in the finding in one sentence]
 Kind: [Fill in]
@@ -47,5 +52,5 @@ Status: current
 Replaced by:
 Why it matters: Slice 1 needs connectors for one instrument model only. Test fixtures should come from those two instruments.
 Maps to: B1, B8
-Confirmed by: Sam, 2026-12-10
+Confirmed by: sender-lead, 2026-12-10
 ```

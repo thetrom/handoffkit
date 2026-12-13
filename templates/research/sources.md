@@ -19,7 +19,7 @@ updated:
 >
 > Types: email, chat, document, slides, spreadsheet, ticket, meeting notes, transcript, code, web page, interview, other.
 >
-> "Read on" is the date it was last read. When a source changes after that date, the check lists it as to do, so a daily run catches drift. For a series of drafts, give each draft its own entry and point older ones to the newest with "Version of: SRC-###". Older drafts can stay "Read: no" when the newest one covers them.
+> "Read on" is the date it was last read (YYYY-MM-DD, or YYYY-MM-DD HH:MM when a source changes often). When Location is a file or folder the check can open, the check compares the file's last change with "Read on". Otherwise it compares "Date". A source changed after it was read is listed as to do, so a daily run catches drift. For a series of drafts, give each draft its own entry and point older ones to the newest with "Version of: SRC-###". Older drafts can stay "Read: no" when the newest one covers them, and they do not count as unread.
 
 ### SRC-001 [Fill in a short name]
 Location: [Fill in a link, a path in raw/, or where it lives and who has access]
@@ -37,7 +37,7 @@ Notes:
 ### SRC-004 Pilot planning thread with the lab manager
 Location: shared mailbox, folder "Pilot 2026" (not copied: holds customer contact details)
 Type: email
-Author: Sam (sender PM) and the customer lab manager
+Author: sender-team (product manager) and the customer lab manager
 Date: 2026-09-14
 Read: partial (read the 12 messages up to the pricing discussion; skipped attachments)
 Notes: Later thread SRC-009 continues it.
