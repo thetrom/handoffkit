@@ -6,7 +6,7 @@ argument-hint: "[record, for example A3 or B4]"
 
 # Write one handoff record
 
-Write **one record per run**. The person reads it before the next one starts.
+Write **one record per run**. The person reads it before the next one starts. In an unattended run (scheduled, or the person said "carry on without me"), you may draft several records: leave each `draft`, and end with one list of every record you changed.
 
 ## Before you write
 
@@ -29,12 +29,14 @@ Write **one record per run**. The person reads it before the next one starts.
 - Use only glossary terms from `B2-glossary.md`. If you need a new term, propose it to the person and add it to B2.
 - Follow `.github/skills/handoff-style/style-guide.md`.
 - Use the next free ID for each prefix. Never reuse an ID.
+- Name roles, not people, in `owner`, `decided_by` and the Owner, Confirmed by and Decided by fields: `sender-lead`, `writer`, `receiver-lead`, or a `role_<name>` from the manifest. Names live only in the manifest. If no role fits, ask once and propose a `role_<name>` line.
+- A question with no date yet takes `Due: not set`.
 - Update `updated:` in the front matter to today's date. Leave `status` as it is unless the person tells you to change it. Never set `ready`.
 
 ## Record-specific rules
 
 - **A3 claims:** status is hypothesis until A5 shows a result. Do not count the same trial twice.
-- **B3 decisions:** copy `ADR-0000-template.md` to `ADR-####-short-name.md`. Ask who decided, when, and whether the receiving team may change it without asking.
+- **B3 decisions:** copy `ADR-0000-template.md` to `ADR-####-short-name.md`. Ask which role decided, when, and whether the receiving team may change it without asking.
 - **B4 requirements:** EARS form for each REQ. At least one Given / When / Then AC with a verify method. "Traces to" a CLM, ADR or QR, or "operational".
 - **B5 quality:** every target is a number or a pass/fail test.
 

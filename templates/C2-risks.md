@@ -18,7 +18,7 @@ updated:
 ### RSK-001 [Fill in the risk in one sentence]
 Kind: [risk, defect, debt or rabbit hole]
 Impact: [Fill in what happens if it is not handled]
-Owner: [Fill in a person]
+Owner: [Fill in a role, such as receiver-lead]
 Next step: [Fill in.]
 Related: [Fill in IDs]
 
@@ -28,7 +28,7 @@ Related: [Fill in IDs]
 ### RSK-001 The model sometimes states inferences the paper does not support
 Kind: defect
 Impact: 2 of 6 trial drafts failed the quality bar (EVD-002)
-Owner: receiver ML lead
+Owner: ml-lead (the manifest has "role_ml_lead: <person>")
 Next step: Add a check that every row quotes its source passage; repeat the trial
 Related: CLM-001, REQ-014
 ```

@@ -28,7 +28,9 @@ TO DO items never fail the run.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -37,6 +39,34 @@ from pathlib import Path
 RECORD_STATUS = {"not-yet", "draft", "ready", "needs-revision"}
 STAGES = {"design", "prototype", "validated", "production"}
 HANDOFF_STATES = {"not-started", "in-motion", "receiver-owns", "done"}
+
+# Records name roles, never people. The manifest maps each role to a person once.
+# Built-in roles and the manifest key that names who fills each one:
+BUILT_IN_ROLES = {
+    "sender-lead": "sender_lead",
+    "sender-team": "sender_team",
+    "writer": "writer",
+    "receiver-lead": "receiver_lead",
+    "receiver-team": "receiver_team",
+}
+# Fields that name who did something. Front matter keys, and item fields.
+ROLE_FRONT_KEYS = ("owner", "reviewed_by", "decided_by")
+ROLE_ITEM_KEYS = ("owner", "confirmed by", "decided by")
+
+
+def roles_from_manifest(manifest: dict) -> dict:
+    """Return {role: person} from the manifest. Custom roles use 'role_<name>: person'."""
+    roles = {r: manifest.get(k, "") for r, k in BUILT_IN_ROLES.items()}
+    for k, v in manifest.items():
+        if k.startswith("role_") and len(k) > 5:
+            roles[k[5:].replace("_", "-").lower()] = v
+    return roles
+
+
+def role_of(value: str) -> str:
+    """The role part of a field such as 'sender-lead, 2026-12-13'. 'Receiver lead' reads as 'receiver-lead'."""
+    head = re.split(r"[,;(]", value, maxsplit=1)[0].strip().lower()
+    return head if head in {"not set", "none"} else re.sub(r"[\s_]+", "-", head)
 WORKING = {"sender", "receiver", "both", "none"}
 CLAIM_STATUS = {"hypothesis", "supported", "narrowed", "rejected"}
 QUESTION_STATUS = {"open", "answered", "dropped"}
@@ -177,6 +207,10 @@ def collect_items(doc: Doc) -> list:
         if m:
             level, iid, rest = len(m.group(1)), m.group(2), m.group(3).strip()
             item = Item(iid, doc.rel, n, rest)
+            if rest.startswith("[Fill in"):
+                # An empty template entry. It is not a real item yet.
+                current = None
+                continue
             if iid.startswith("AC-") and current_req is not None:
                 current_req.children.append(item)
             if iid.startswith("REQ-"):
@@ -200,6 +234,74 @@ def collect_items(doc: Doc) -> list:
                 current.fields[fm.group(1).lower()] = fm.group(2).strip()
             current.body += line + "\n"
     return items
+
+
+def parse_when(value: str):
+    """'2026-12-13' or '2026-12-13 14:05' -> datetime (end of day when no time is given)."""
+    value = (value or "").strip()
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
+        try:
+            d = dt.datetime.strptime(value[:16] if "%H" in fmt else value[:10], fmt)
+            return d if "%H" in fmt else d.replace(hour=23, minute=59)
+        except ValueError:
+            continue
+    return None
+
+
+def source_mtime(location: str, root: Path):
+    """When a source's Location is a file or folder we can reach, return when it last changed."""
+    m = re.search(r"(?:^|\s)((?:/|\./|\.\./|[\w.-]+/)[^\s,;()]*)", location or "")
+    if not m:
+        return None
+    raw = m.group(1).rstrip(".")
+    for base in (Path("."), root, root.parent):
+        p = Path(raw) if raw.startswith("/") else base / raw
+        try:
+            if p.is_file():
+                return dt.datetime.fromtimestamp(p.stat().st_mtime)
+            if p.is_dir():
+                times = [f.stat().st_mtime for f in p.rglob("*") if f.is_file()]
+                return dt.datetime.fromtimestamp(max(times)) if times else None
+        except OSError:
+            return None
+    return None
+
+
+BATCH_RE = re.compile(r"^\s*Confirmed:\s*(.+?)\s+by\s+(.+)$", re.IGNORECASE)
+
+
+def expand_ids(spec: str) -> list:
+    """'FND-001 to FND-004, FND-009' -> list of IDs."""
+    out = []
+    for part in re.split(r",|\band\b", spec):
+        m = re.search(r"([A-Z]+)-(\d{3})\s+to\s+\1-(\d{3})", part.strip())
+        if m:
+            out += [f"{m.group(1)}-{i:03d}" for i in range(int(m.group(2)), int(m.group(3)) + 1)]
+        else:
+            out += re.findall(r"\b[A-Z]+-\d{3}\b", part)
+    return out
+
+
+def apply_batch_confirmations(docs: list, items: dict) -> None:
+    """A person may confirm many findings in one line. They become current and confirmed."""
+    for doc in docs:
+        if doc.front.get("id") != "FND":
+            continue
+        for _, line in doc.lines:
+            m = BATCH_RE.match(line)
+            if not m or line.lower().startswith("confirmed by"):
+                continue
+            spec, who = m.group(1), m.group(2).strip()
+            keep, _, skip = spec.partition(" except ")
+            ids = set(expand_ids(keep)) - set(expand_ids(skip))
+            for iid in ids:
+                it = items.get(iid)
+                if it is None or not iid.startswith("FND-"):
+                    continue
+                if not it.fields.get("confirmed by"):
+                    it.fields["confirmed by"] = who
+                if it.fields.get("status", "").lower() in {"", "unknown"}:
+                    it.fields["status"] = "current"
 
 
 def split_ids(value: str) -> list:
@@ -316,6 +418,10 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
         # Templates hold placeholders, so only the structure above is checked.
         return findings, records
 
+    # Batch confirmation lines in findings.md, for example:
+    #   Confirmed: FND-001 to FND-024 except FND-008, FND-017 by sender-lead, 2026-12-13
+    apply_batch_confirmations(docs, all_items)
+
     # Item-level rules.
     referenced: set[str] = set()
     for item in all_items.values():
@@ -335,7 +441,7 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
         elif p == "EVD":
             if not fx.get("source"):
                 add("E1", "error", item.file, item.line, f"{item.id}: Source is empty.")
-            if not DATE_RE.match(fx.get("checked on", "")):
+            if not DATE_RE.match(fx.get("checked on", "")[:10]):
                 add("E2", "error", item.file, item.line, f"{item.id}: 'Checked on' must be a date (YYYY-MM-DD).")
         elif p == "REQ":
             if not item.children:
@@ -360,7 +466,7 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
         elif p == "Q":
             for key in ("owner", "due", "default", "status"):
                 if not fx.get(key):
-                    add("Q1", "error", item.file, item.line, f"{item.id}: '{key.capitalize()}' is empty.")
+                    add("Q1", "error", item.file, item.line, f"{item.id}: '{key.capitalize()}' is empty. For no date, write 'Due: not set'.")
             if fx.get("status") and fx["status"].split()[0] not in QUESTION_STATUS:
                 add("Q1", "error", item.file, item.line, f"{item.id}: Status must be one of {sorted(QUESTION_STATUS)}.")
         elif p == "SRC":
@@ -372,7 +478,12 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
             if fx.get("read", "").split(" ")[0].lower() not in {"no", "partial", "yes"}:
                 add("H1", "error", item.file, item.line, f"{item.id}: Read must start with no, partial or yes.")
             read_on, changed = fx.get("read on", ""), fx.get("date", "")
-            if DATE_RE.match(read_on) and DATE_RE.match(changed) and changed > read_on:
+            mtime = source_mtime(fx.get("location", ""), root)
+            read_at = parse_when(read_on)
+            if mtime and read_at and mtime > read_at:
+                add("H10", "todo", item.file, item.line,
+                    f"{item.id}: the file changed on {mtime:%Y-%m-%d %H:%M}, after it was read on {read_on}. Read it again for new findings.")
+            elif DATE_RE.match(read_on) and DATE_RE.match(changed) and changed > read_on:
                 add("H10", "todo", item.file, item.line, f"{item.id}: changed on {changed}, after it was read on {read_on}. Read it again for new findings.")
         elif p == "FND":
             if fx.get("kind", "").lower() not in FINDING_KINDS:
@@ -411,6 +522,28 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
                 if not fx.get(key):
                     add("K1", "error", item.file, item.line, f"{item.id}: '{key.capitalize()}' is empty.")
 
+    # Roles: records name roles, and the manifest names the people.
+    roles = roles_from_manifest(manifest)
+    people = {v.strip().lower(): r for r, v in roles.items() if v.strip()}
+    def check_role(value, file, line, label):
+        r = role_of(value)
+        if r in {"", "not set", "none"} or r.startswith("[fill"):
+            return
+        if r in roles:
+            return
+        r_name = re.split(r"[,;(]", value, maxsplit=1)[0].strip().lower()
+        if r_name in people:
+            r = r_name
+            add("N1", "warning", file, line, f"{label} names the person '{value.split(',')[0].strip()}'. Use the role '{people[r]}'; the manifest maps it to the person.")
+        else:
+            add("N2", "warning", file, line, f"{label} '{value.split(',')[0].strip()}' is not a role. Use one of: {', '.join(sorted(roles))}, or add 'role_<name>: person' to the manifest.")
+    for doc in docs:
+        for key in ROLE_FRONT_KEYS:
+            check_role(doc.front.get(key, ""), doc.rel, 1, key)
+    for item in all_items.values():
+        for key in ROLE_ITEM_KEYS:
+            check_role(item.fields.get(key, ""), item.file, item.line, f"{item.id} {key.capitalize()}")
+
     # Research: records use only findings a person confirmed as current.
     # This covers fields and plain text alike.
     for doc in docs:
@@ -429,6 +562,8 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
 
     # Research: "Maps to" must name real records, and records nobody maps to are listed.
     record_ids = {d.front.get("id", "").upper() for d in docs} | {"B3", "B7", "B8", "C1"}
+    # File names work too: "evidence" for EVD, "snapshot" for SNAP.
+    record_ids |= {Path(d.rel).stem.upper() for d in docs}
     findings_items = [i for i in all_items.values() if i.id.startswith("FND-")]
     mapped = set()
     for item in findings_items:
@@ -443,6 +578,9 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
     if findings_items:
         core = [d.front.get("id") for d in docs if d.front.get("part") in {"A", "B", "C"} and not d.front.get("id", "").startswith("ADR-")]
         not_yet = {d.front.get("id") for d in docs if d.front.get("status") == "not-yet"}
+        if not (manifest.get("receiver_team") or manifest.get("receiver_lead")):
+            # No receiving team yet, so its records are not expected to have findings.
+            not_yet |= {d.front.get("id") for d in docs if d.front.get("owner_side") == "receiver"}
         unmapped = [r for r in core if r.upper() not in mapped and r not in not_yet]
         if unmapped:
             add("H9", "warning", findings_items[0].file, 0,
@@ -468,10 +606,13 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
     # Glossary words to avoid. Research and evidence quote their sources, so
     # they are skipped. Field labels, paths, links and code are ignored.
     # B2 may list words that are fine elsewhere under "Allow:".
-    avoid, allow = {}, set()
+    avoid, allow, terms = {}, set(), set()
     for doc in docs:
         if doc.front.get("id") == "B2":
             for n, line in doc.lines:
+                mt = re.match(r"^###\s+(.+)$", line)
+                if mt:
+                    terms.add(mt.group(1).strip().lower())
                 m = re.match(r"^\s*_?(Avoid|Allow)_?:\s*(.+)$", line)
                 if not m:
                     continue
@@ -487,18 +628,28 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
     for w in allow:
         avoid.pop(w, None)
     if avoid:
-        skip_ids = {"B2", "EVD"}
+        # C1 discusses words on purpose, and evidence quotes its sources.
+        skip_ids = {"B2", "EVD", "C1"}
+        # Glossary terms that contain an avoided word ("Experiment request") are fine.
+        multi = sorted((t for t in terms if " " in t), key=len, reverse=True)
         for doc in docs:
             if doc.front.get("id") in skip_ids or doc.front.get("part") == "R":
                 continue
             hits: dict[str, list] = {}
+            in_rejected = False
             for n, line in doc.lines:
                 if line.startswith("#"):
+                    # Decision records list rejected names on purpose.
+                    in_rejected = bool(re.search(r"considered|rejected|options|alternatives", line, re.IGNORECASE))
                     continue  # headings come from the kit's templates
+                if in_rejected:
+                    continue
                 text = re.sub(r"`[^`]*`", " ", line)
                 text = re.sub(r"\S*(?:/|\\|https?:)\S*", " ", text)
                 text = re.sub(r"^\s*[-*]?\s*[A-Z][A-Za-z ]{1,30}:", " ", text)
                 low = text.lower()
+                for t in multi:
+                    low = low.replace(t, " ")
                 for w in avoid:
                     if re.search(r"\b" + re.escape(w) + r"\b", low):
                         hits.setdefault(w, []).append(n)
@@ -512,9 +663,14 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
     # when --gate asks whether its part could be signed.
     gate_parts = GATES[gate]["parts"] if gate else set()
     file_state = {d.rel: (d.front.get("status", ""), d.front.get("part", "")) for d in docs}
-    if not gate:
+    # At the design stage there is no code, demo or trial yet. A record left
+    # "not-yet" with a reason is the expected state, even for a gate.
+    design = manifest.get("stage", "") == "design"
+    accepted_later = {d.rel for d in docs if design and d.front.get("status") == "not-yet" and d.front.get("reason")}
+    if not gate or accepted_later:
         findings[:] = [f for f in findings
-                       if not (f.rule not in {"F6", "G1", "G2"} and file_state.get(f.file, ("", ""))[0] == "not-yet")]
+                       if not (f.rule not in {"F6", "G1", "G2"} and file_state.get(f.file, ("", ""))[0] == "not-yet"
+                               and (not gate or f.file in accepted_later))]
     for f in findings:
         if f.rule in CONTENT_RULES and f.severity == "error":
             st, part = file_state.get(f.file, ("", ""))
@@ -522,7 +678,7 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
                 f.severity = "todo"
     if gate:
         for rel, (st, part) in file_state.items():
-            if part in gate_parts and st != "ready":
+            if part in gate_parts and st != "ready" and rel not in accepted_later:
                 add("G3", "error", rel, 1, f"Gate {gate} needs this record to be 'ready' (it is '{st}').")
 
     # Gates.
@@ -530,7 +686,8 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
         for g, rule in GATES.items():
             signed = [manifest.get(k, "") for k in rule["signers"]]
             if any(signed):
-                not_ready = [rel for part in rule["parts"] for rel, st in status_by_part[part] if st != "ready"]
+                not_ready = [rel for part in rule["parts"] for rel, st in status_by_part[part]
+                             if st != "ready" and rel not in accepted_later]
                 if not all(signed):
                     add("G1", "error", "manifest.yaml", 0, f"Gate {g} is only partly signed. It needs: {', '.join(rule['signers'])}.")
                 if not_ready:
@@ -541,6 +698,9 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
 
 def progress(findings: list, records: list, manifest: dict) -> list:
     """Per-part progress: records by status, open items, and gate state."""
+    design = (manifest or {}).get("stage") == "design"
+    def done(status):
+        return status == "ready" or (design and status == "not-yet")
     rows = []
     for part in PARTS:
         rule = GATES.get(part)
@@ -556,9 +716,7 @@ def progress(findings: list, records: list, manifest: dict) -> list:
             state = "feeds gate A"
         elif signed:
             state = "signed"
-        elif recs and ready == len(recs) and errs == 0 and all(
-            r[2] == "ready" for r in records if r[1] in rule["parts"]
-        ):
+        elif recs and errs == 0 and all(done(r[2]) for r in records if r[1] in rule["parts"]):
             state = "can be signed"
         else:
             state = "not yet"
@@ -598,22 +756,24 @@ def research_summary(root: Path) -> dict:
     rdir = root / "research"
     if not rdir.is_dir():
         return {}
-    for name in ("findings.md", "conflicts.md", "sources.md"):
-        p = rdir / name
-        if not p.exists():
-            continue
-        for item in collect_items(load_doc(p, root)):
-            fx, pre = item.fields, item.id.split("-")[0]
-            if pre == "FND":
-                out["findings"] += 1
-                if fx.get("status", "").lower() in {"current", "replaced"} and fx.get("confirmed by"):
-                    out["confirmed"] += 1
-            elif pre == "CON" and fx.get("status", "").lower() == "open":
-                out["open_conflicts"] += 1
-            elif pre == "SRC":
-                out["sources"] += 1
-                if fx.get("read", "").lower().startswith("no"):
-                    out["sources_unread"] += 1
+    docs = [load_doc(rdir / n, root) for n in ("findings.md", "conflicts.md", "sources.md") if (rdir / n).exists()]
+    items = {}
+    for d in docs:
+        for it in collect_items(d):
+            items[it.id] = it
+    apply_batch_confirmations(docs, items)
+    for item in items.values():
+        fx, pre = item.fields, item.id.split("-")[0]
+        if pre == "FND":
+            out["findings"] += 1
+            if fx.get("status", "").lower() in {"current", "replaced"} and fx.get("confirmed by"):
+                out["confirmed"] += 1
+        elif pre == "CON" and fx.get("status", "").lower() == "open":
+            out["open_conflicts"] += 1
+        elif pre == "SRC":
+            out["sources"] += 1
+            if fx.get("read", "").lower().startswith("no") and not fx.get("version of"):
+                out["sources_unread"] += 1
     return out if any(out.values()) else {}
 
 

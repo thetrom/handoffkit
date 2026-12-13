@@ -22,7 +22,7 @@ The package does not need to be complete. Records in `draft` show their gaps as 
 2. **Next steps for the records in progress:** the three records closest to `ready` and what each still needs.
 3. **Errors first**, grouped by record. Errors only come from `ready` records, signed gates, or `--gate`. For each: what is wrong in plain words, and the fix. Example: "REQ-004 has no acceptance criteria. Add an AC-004a in Given / When / Then form."
 4. **To do items**, grouped by record, with a count. Name the few that block the most other work (for example a missing glossary term or an open question that blocks requirements).
-5. **Warnings**, grouped by rule, with a count. List the few that matter most.
+5. **Warnings**, grouped by rule, with a count. List the few that matter most. For N1 (a record names a person) give the role to use instead; for N2 (a value that is no role) propose a role or a `role_<name>` manifest line.
 6. **What the script cannot check:** remind the person of the questions under "What a person checks" in `QUALITY-BAR.md` for the next gate.
 
 When this runs on a schedule (for example daily), lead with what changed since the last report: records that moved status, new to-do items, and sources changed since they were read (rule H10). Keep it short.

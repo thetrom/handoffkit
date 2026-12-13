@@ -18,8 +18,8 @@ updated:
 > Status: open, answered or dropped. When answered, write the answer and the date, and update the files it affects. Large answers become an ADR.
 
 ### Q-001 [Fill in the question]
-Owner: [Fill in a person]
-Due: YYYY-MM-DD
+Owner: [Fill in a role, such as sender-lead or receiver-lead]
+Due: [YYYY-MM-DD, or "not set"]
 Status: open
 Default: [Fill in what to assume until it is answered]
 Blocks: [Fill in REQ, QR or ADR IDs, or "nothing"]
@@ -29,7 +29,7 @@ Context: [Fill in.]
 
 ```
 ### Q-004 Which export formats does slice 1 need?
-Owner: receiver lead
+Owner: receiver-lead
 Due: 2027-01-15
 Status: open
 Default: CSV only
