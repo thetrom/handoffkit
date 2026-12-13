@@ -12,7 +12,7 @@ updated:
 
 # Evidence bank
 
-> **Purpose.** One entry per fact that a claim, requirement or decision relies on. A reviewer can check each fact here without opening the source. Keep raw sources in `research/`, apart from this file.
+> **Purpose.** One entry per fact that a claim, requirement or decision relies on. A reviewer can check each fact here without opening the source. Keep raw sources in `research/raw/`, apart from this file. When a fact comes from the research intake, name its finding in "From". Use only findings a person confirmed as current.
 >
 > Rules: give the source link or file, the date you checked it, and the passage in context (the sentence before, the claim, the sentence after). Paraphrase where copyright requires it, and keep exact numbers. Label vendor-sponsored sources. Re-check facts older than six months before a gate.
 
@@ -21,6 +21,7 @@ Source: [Fill in a link or a path in research/]
 Checked on: YYYY-MM-DD
 Sponsor: [Fill in "independent" or the sponsor's name]
 Context: [Fill in the passage before, the claim, and the passage after.]
+From: [Fill in a confirmed FND-### from research/findings.md, or leave empty]
 Used by: [Fill in the CLM, REQ or ADR IDs]
 
 ## Fictional example

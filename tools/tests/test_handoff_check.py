@@ -181,5 +181,77 @@ class ProgressTest(Base):
         self.assertEqual(rows["A"]["ready"], 1)
 
 
+class ResearchTest(Base):
+    """Research intake for projects already under way."""
+
+    SRC = "### SRC-001 Thread\nLocation: mailbox\nType: email\nAuthor: Sam\nDate: 2026-09-14\nRead: partial (skipped attachments)\n"
+
+    def fnd(self, n="001", status="current", extra="Confirmed by: Sam, 2026-12-10\n", maps="B1"):
+        return (f"### FND-{n} Two instruments\nKind: decision\nSource: SRC-001\nSource date: 2026-10-02\n"
+                f"Context: After the budget review.\nStatus: {status}\nWhy it matters: Smaller slice 1.\n"
+                f"Maps to: {maps}\n{extra}")
+
+    def pkg(self, findings, conflicts="", records=None):
+        files = {
+            "research/sources.md": front("SRC", "R") + self.SRC,
+            "research/findings.md": front("FND", "R") + findings,
+            "B1-scope.md": front("B1", "B", side="both") + "Text.\n",
+        }
+        if conflicts:
+            files["research/conflicts.md"] = front("CON", "R") + conflicts
+        files.update(records or {})
+        return self.make(files)
+
+    def test_good_research_passes(self):
+        root = self.pkg(self.fnd())
+        self.assertEqual(self.rules(root, "error"), [])
+
+    def test_source_fields(self):
+        root = self.make({"research/sources.md": front("SRC", "R") + "### SRC-001 X\nLocation: here\nType: email\nAuthor:\nDate: last week\nRead: maybe\n"})
+        self.assertEqual(self.rules(root, "error").count("H1"), 3)
+
+    def test_finding_needs_why_and_mapping(self):
+        text = "### FND-001 X\nKind: fact\nSource: SRC-001\nSource date: unknown\nContext: c\nStatus: unknown\n"
+        errs = [f.message for f in hc.check(self.pkg(text)) if f.rule == "H2"]
+        self.assertTrue(any("Why it matters" in m for m in errs))
+        self.assertTrue(any("Maps to" in m for m in errs))
+
+    def test_none_is_a_valid_mapping_and_bad_record_is_not(self):
+        self.assertEqual(self.rules(self.pkg(self.fnd(maps="none")), "error"), [])
+        self.assertIn("H2", self.rules(self.pkg(self.fnd(maps="Z9")), "error"))
+
+    def test_replaced_needs_successor(self):
+        self.assertIn("H3", self.rules(self.pkg(self.fnd(status="replaced", extra="")), "error"))
+
+    def test_unconfirmed_current_is_a_warning(self):
+        self.assertIn("H6", self.rules(self.pkg(self.fnd(extra="")), "warning"))
+
+    def test_records_use_only_confirmed_current_findings(self):
+        evd = {"evidence.md": front("EVD", "A") + "### EVD-001 Fact\nSource: SRC-001\nChecked on: 2026-12-10\nFrom: FND-001\n"}
+        self.assertIn("H7", self.rules(self.pkg(self.fnd(status="unknown", extra=""), records=evd), "error"))
+        self.assertNotIn("H7", self.rules(self.pkg(self.fnd(), records=evd)))
+
+    def test_open_conflict_blocks_only_when_ready(self):
+        two = self.fnd("001") + "\n" + self.fnd("002")
+        con = "### CON-001 Instruments\nBetween: FND-001, FND-002\nStatus: open\n"
+        self.assertIn("H5", self.rules(self.pkg(two, con), "error"))
+        root = self.make({
+            "research/sources.md": front("SRC", "R", "draft") + self.SRC,
+            "research/findings.md": front("FND", "R", "draft") + two,
+            "research/conflicts.md": front("CON", "R", "draft") + con,
+        })
+        self.assertIn("H5", self.rules(root, "todo"))
+        self.assertIn("H5", self.rules(root, "error", gate="A"))
+
+    def test_unmapped_records_are_listed(self):
+        root = self.pkg(self.fnd(), records={"A2-demo.md": front("A2", "A") + "Text.\n"})
+        msgs = [f.message for f in hc.check(root) if f.rule == "H9"]
+        self.assertTrue(msgs and "A2" in msgs[0] and "B1" not in msgs[0])
+
+    def test_snapshot_needs_as_of(self):
+        root = self.make({"research/snapshot.md": front("SNAP", "R") + "Text.\n"})
+        self.assertIn("H8", self.rules(root, "error"))
+
+
 if __name__ == "__main__":
     unittest.main()

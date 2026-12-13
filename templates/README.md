@@ -10,6 +10,7 @@
 
 | Part | Question it answers | Written by | Signed by |
 | --- | --- | --- | --- |
+| R. Research | What do the existing sources say? (projects already under way) | Sender | Feeds gate A |
 | A. Proof | Is it worth building? | Sender (the prototype builder) | Sender lead (gate A) |
 | B. Build spec | What exactly do we build? | Both sides. The receiver lead holds the pen. | Both leads (gate B) |
 | C. Transfer | Can the new team run with it? | Receiver | Receiver lead (gate C) |
@@ -35,3 +36,6 @@
 | ADR-#### | Decision record | B3-decisions/ |
 | Q-### | Open question | C1-open-questions.md |
 | RSK-### | Risk, known defect or technical debt | C2-risks.md |
+| SRC-### | Source (email, chat, document, ticket, meeting) | research/sources.md |
+| FND-### | Research finding, with date, context and status | research/findings.md |
+| CON-### | Conflict between findings, for a person to settle | research/conflicts.md |

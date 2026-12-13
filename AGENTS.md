@@ -15,7 +15,8 @@ There are two kinds of repository:
 
 | Part | Files | Writes it | Signs it |
 | --- | --- | --- | --- |
-| A. Proof | `A1`..`A5`, `prfaq.md`, `evidence.md`, `research/` | Sender | Sender lead |
+| R. Research | `research/` (sources, findings, timeline, conflicts, snapshot) | Sender | Feeds gate A |
+| A. Proof | `A1`..`A5`, `prfaq.md`, `evidence.md` | Sender | Sender lead |
 | B. Build spec | `B1`..`B8` | Both sides. The receiver lead holds the pen. | Both leads |
 | C. Transfer | `C1`..`C4` | Receiver (C1 is shared) | Receiver lead |
 
@@ -27,9 +28,10 @@ Each file's front matter has `owner_side`. Before you edit a file, ask the perso
 2. **Work on one record at a time.** After each record, stop. Show the person what you changed and what is still missing, and wait for them to read it.
 3. **Do not guess.** When you do not know something, ask the person. If they do not know either, add a `Q-###` to C1 with an owner, a due date and a default.
 4. **Do not invent evidence.** Every fact needs an `EVD-###` entry with a source and the date it was checked. Use current sources, not memory.
-5. **Use stable IDs and never reuse one.** Prefixes: CLM, EVD, RUN, REQ, AC (`AC-###a`), QR, ADR (`ADR-####`), Q, RSK.
+5. **Use stable IDs and never reuse one.** Prefixes: CLM, EVD, RUN, REQ, AC (`AC-###a`), QR, ADR (`ADR-####`), Q, RSK, and for research SRC, FND, CON.
 6. **Use glossary terms only.** `handoff/B2-glossary.md` lists each term and the words to avoid.
 7. **Keep guidance and examples out of finished records.** Lines that start with `>` are template guidance. Delete the "Fictional example" section once a record has real content.
+8. **Use only confirmed research.** A record may use a finding (FND-###) only when its status is "current" and a person has filled in "Confirmed by". Never mark a finding current or replaced yourself, and never settle a conflict. Never invent a link between findings or between a finding and a record.
 
 ## Writing style
 
@@ -54,6 +56,7 @@ The check works at every stage. Gaps in records that are still `draft` show as T
 | Skill | Use it to |
 | --- | --- |
 | `handoff-start` | Create the package in a product repository |
+| `handoff-research` | Gather and sort material from many sources for a project already under way |
 | `handoff-write` | Draft or improve one record |
 | `handoff-check` | Run the check and explain the gaps |
 | `handoff-grill` | Ask hard questions about one part and record the answers |

@@ -41,9 +41,13 @@ ADR_STATUS = {"proposed", "accepted", "superseded", "rejected"}
 RECEIVER_MAY_CHANGE = {"yes", "needs sign-off"}
 
 # Item IDs that appear as headings, for example "### REQ-014 Read-only connection".
-ITEM_PREFIXES = ["CLM", "EVD", "REQ", "AC", "QR", "Q", "RSK", "RUN", "ADR"]
-ID_RE = re.compile(r"\b(CLM|EVD|REQ|QR|Q|RSK|RUN)-\d{3}\b|\bAC-\d{3}[a-z]\b|\bADR-\d{4}\b")
-HEADING_RE = re.compile(r"^(#{2,4})\s+((?:CLM|EVD|REQ|QR|Q|RSK|RUN)-\d{3}|AC-\d{3}[a-z]|ADR-\d{4})\b(.*)$")
+ITEM_PREFIXES = ["CLM", "EVD", "REQ", "AC", "QR", "Q", "RSK", "RUN", "ADR", "SRC", "FND", "CON"]
+FINDING_KINDS = {"fact", "decision", "promise", "requirement", "risk", "question", "status"}
+FINDING_STATUS = {"current", "replaced", "unknown"}
+CONFLICT_STATUS = {"open", "resolved"}
+REF_KEYS = ("traces to", "evidence", "blocks", "related", "requirements", "source", "between", "replaced by", "from")
+ID_RE = re.compile(r"\b(CLM|EVD|REQ|QR|Q|RSK|RUN|SRC|FND|CON)-\d{3}\b|\bAC-\d{3}[a-z]\b|\bADR-\d{4}\b")
+HEADING_RE = re.compile(r"^(#{2,4})\s+((?:CLM|EVD|REQ|QR|Q|RSK|RUN|SRC|FND|CON)-\d{3}|AC-\d{3}[a-z]|ADR-\d{4})\b(.*)$")
 FIELD_RE = re.compile(r"^([A-Z][A-Za-z ]{1,30}):\s*(.*)$")
 PLACEHOLDER_RE = re.compile(r"\[Fill in[^\]]*\]")
 UNKNOWN_RE = re.compile(r"\b(TBD|TODO|to be decided|pending)\b", re.IGNORECASE)
@@ -51,17 +55,20 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXAMPLE_HEADING = "## Fictional example"
 
 # Folders whose files are free-form (raw sources, images, fixtures).
-FREEFORM_DIRS = {"research", "B7-ux", "B8-fixtures"}
+FREEFORM_DIRS = {"raw", "B7-ux", "B8-fixtures"}
 
 # Rules about the content of a record. In a record that is not ready (and not
 # under --gate), an error from these rules is reported as "todo".
-CONTENT_RULES = {"P1", "F5", "C1", "C2", "E1", "E2", "R1", "R2", "R3", "Q1", "Q2", "K1", "D1", "I2"}
+CONTENT_RULES = {"P1", "F5", "C1", "C2", "E1", "E2", "R1", "R2", "R3", "Q1", "Q2", "K1", "D1", "I2",
+                 "H1", "H2", "H3", "H4", "H5", "H7", "H8"}
 
+# Part R (research) feeds Part A, so every gate includes it when it exists.
 GATES = {
-    "A": {"parts": {"A"}, "signers": ["gate_a_signed_by"]},
-    "B": {"parts": {"A", "B"}, "signers": ["gate_b_signed_by_sender", "gate_b_signed_by_receiver"]},
-    "C": {"parts": {"A", "B", "C"}, "signers": ["gate_c_signed_by"]},
+    "A": {"parts": {"R", "A"}, "signers": ["gate_a_signed_by"]},
+    "B": {"parts": {"R", "A", "B"}, "signers": ["gate_b_signed_by_sender", "gate_b_signed_by_receiver"]},
+    "C": {"parts": {"R", "A", "B", "C"}, "signers": ["gate_c_signed_by"]},
 }
+PARTS = ["R", "A", "B", "C"]
 
 
 @dataclass
@@ -231,7 +238,7 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
 
     records.extend((d.rel, d.front.get("part", ""), d.front.get("status", "")) for d in docs)
     all_items: dict[str, Item] = {}
-    status_by_part: dict[str, list] = {"A": [], "B": [], "C": []}
+    status_by_part: dict[str, list] = {p: [] for p in PARTS}
 
     for doc in docs:
         f = doc.front
@@ -264,6 +271,8 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
                 if UNKNOWN_RE.search(line) and not re.search(r"\bQ-\d{3}\b", line) and not line.lstrip().startswith(("Status:", "- [ ]")):
                     add("P2", "warning", doc.rel, n, "Unknown marked without a question ID. Add a Q-### with an owner and a default.")
 
+        if f.get("id") == "SNAP" and not template_mode and not DATE_RE.match(f.get("as_of", "")):
+            add("H8", "error", doc.rel, 1, "The snapshot needs an as_of date (YYYY-MM-DD) in its front matter.")
         if f.get("id", "").startswith("ADR-"):
             for key in ("adr_status", "decided_by", "decided_on", "receiver_may_change"):
                 if not f.get(key) and not template_mode:
@@ -291,7 +300,7 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
     for item in all_items.values():
         fx = item.fields
         p = item.id.split("-")[0]
-        for key in ("traces to", "evidence", "blocks", "related", "requirements"):
+        for key in REF_KEYS:
             referenced.update(split_ids(fx.get(key, "")))
         if p == "CLM":
             st = fx.get("status", "")
@@ -333,14 +342,85 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
                     add("Q1", "error", item.file, item.line, f"{item.id}: '{key.capitalize()}' is empty.")
             if fx.get("status") and fx["status"].split()[0] not in QUESTION_STATUS:
                 add("Q1", "error", item.file, item.line, f"{item.id}: Status must be one of {sorted(QUESTION_STATUS)}.")
+        elif p == "SRC":
+            for key in ("location", "type", "author"):
+                if not fx.get(key):
+                    add("H1", "error", item.file, item.line, f"{item.id}: '{key.capitalize()}' is empty.")
+            if not (DATE_RE.match(fx.get("date", "")) or fx.get("date", "").lower() == "unknown"):
+                add("H1", "error", item.file, item.line, f"{item.id}: Date must be YYYY-MM-DD or 'unknown'.")
+            if fx.get("read", "").split(" ")[0].lower() not in {"no", "partial", "yes"}:
+                add("H1", "error", item.file, item.line, f"{item.id}: Read must start with no, partial or yes.")
+        elif p == "FND":
+            if fx.get("kind", "").lower() not in FINDING_KINDS:
+                add("H2", "error", item.file, item.line, f"{item.id}: Kind must be one of {sorted(FINDING_KINDS)}.")
+            srcs = [i for i in split_ids(fx.get("source", "")) if i.startswith("SRC-")]
+            if len(srcs) != 1:
+                add("H2", "error", item.file, item.line, f"{item.id}: Source must name exactly one SRC-###.")
+            sd = fx.get("source date", "")
+            if not (DATE_RE.match(sd) or sd.lower() == "unknown"):
+                add("H2", "error", item.file, item.line, f"{item.id}: Source date must be YYYY-MM-DD or 'unknown'.")
+            st = fx.get("status", "").lower()
+            if st not in FINDING_STATUS:
+                add("H2", "error", item.file, item.line, f"{item.id}: Status must be one of {sorted(FINDING_STATUS)}.")
+            if not fx.get("context"):
+                add("H2", "error", item.file, item.line, f"{item.id}: Context is empty.")
+            if not fx.get("why it matters"):
+                add("H2", "error", item.file, item.line, f"{item.id}: 'Why it matters' is empty.")
+            if not fx.get("maps to"):
+                add("H2", "error", item.file, item.line, f"{item.id}: 'Maps to' is empty. Name records, or write 'none'.")
+            if st == "replaced" and not [i for i in split_ids(fx.get("replaced by", "")) if i.startswith("FND-")]:
+                add("H3", "error", item.file, item.line, f"{item.id}: a replaced finding must name the FND-### that replaced it.")
+            if st == "current" and not fx.get("confirmed by"):
+                add("H6", "warning", item.file, item.line, f"{item.id}: not confirmed by a person yet. Records must not use it until it is.")
+        elif p == "CON":
+            if len([i for i in split_ids(fx.get("between", "")) if i.startswith("FND-")]) < 2:
+                add("H4", "error", item.file, item.line, f"{item.id}: 'Between' must name at least two FND-### items.")
+            cst = fx.get("status", "").lower()
+            if cst not in CONFLICT_STATUS:
+                add("H4", "error", item.file, item.line, f"{item.id}: Status must be open or resolved.")
+            elif cst == "open":
+                add("H5", "error", item.file, item.line, f"{item.id}: conflict still open. A person must decide it.")
+            elif not fx.get("decision") or not fx.get("decided by"):
+                add("H4", "error", item.file, item.line, f"{item.id}: a resolved conflict needs Decision and 'Decided by'.")
         elif p == "RSK":
             for key in ("owner", "impact", "next step"):
                 if not fx.get(key):
                     add("K1", "error", item.file, item.line, f"{item.id}: '{key.capitalize()}' is empty.")
 
+    # Research: records use only findings a person confirmed as current.
+    for item in all_items.values():
+        if item.id.split("-")[0] in {"SRC", "FND", "CON"}:
+            continue
+        for key in REF_KEYS:
+            for ref in split_ids(item.fields.get(key, "")):
+                fnd = all_items.get(ref)
+                if ref.startswith("FND-") and fnd is not None:
+                    ok = fnd.fields.get("status", "").lower() == "current" and fnd.fields.get("confirmed by")
+                    if not ok:
+                        add("H7", "error", item.file, item.line, f"{item.id} uses {ref}, which is not confirmed as current.")
+
+    # Research: "Maps to" must name real records, and records nobody maps to are listed.
+    record_ids = {d.front.get("id", "") for d in docs} | {"B3", "B7", "B8", "C1"}
+    findings_items = [i for i in all_items.values() if i.id.startswith("FND-")]
+    mapped = set()
+    for item in findings_items:
+        for v in re.split(r"[,;]", re.sub(r"\([^)]*\)", "", item.fields.get("maps to", ""))):
+            v = v.strip()
+            if not v or v.lower() == "none":
+                continue
+            if v not in record_ids and not ID_RE.fullmatch(v):
+                add("H2", "error", item.file, item.line, f"{item.id}: 'Maps to' names '{v}', which is not a record in this package.")
+            mapped.add(v)
+    if findings_items:
+        core = [d.front.get("id") for d in docs if d.front.get("part") in {"A", "B", "C"} and not d.front.get("id", "").startswith("ADR-")]
+        unmapped = [r for r in core if r not in mapped]
+        if unmapped:
+            add("H9", "warning", findings_items[0].file, 0,
+                f"No findings map to: {', '.join(unmapped)}. For each one the research should fill, add a Q-### to C1 with a default.")
+
     # Every referenced ID must exist.
     for item in all_items.values():
-        for key in ("traces to", "evidence", "blocks", "related", "requirements"):
+        for key in REF_KEYS:
             for ref in split_ids(item.fields.get(key, "")):
                 if ref not in all_items:
                     add("I2", "error", item.file, item.line, f"{item.id} refers to {ref}, which does not exist.")
@@ -408,14 +488,18 @@ def check_package(root: Path, template_mode: bool = False, gate: str = ""):
 def progress(findings: list, records: list, manifest: dict) -> list:
     """Per-part progress: records by status, open items, and gate state."""
     rows = []
-    for g, rule in GATES.items():
-        part = g
+    for part in PARTS:
+        rule = GATES.get(part)
         recs = [r for r in records if r[1] == part]
+        if part == "R" and not recs:
+            continue
         ready = sum(1 for r in recs if r[2] == "ready")
         todo = sum(1 for f in findings if f.severity == "todo" and any(f.file == r[0] for r in recs))
         errs = sum(1 for f in findings if f.severity == "error" and any(f.file == r[0] for r in recs))
-        signed = all(manifest.get(k) for k in rule["signers"]) if manifest else False
-        if signed:
+        signed = all(manifest.get(k) for k in rule["signers"]) if manifest and rule else False
+        if rule is None:
+            state = "feeds gate A"
+        elif signed:
             state = "signed"
         elif recs and ready == len(recs) and errs == 0 and all(
             r[2] == "ready" for r in records if r[1] in rule["parts"]

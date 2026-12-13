@@ -40,6 +40,15 @@ The report starts with a progress table: for each part, how many records are rea
 | D1 | error or to do | A decision record has no status, decider, date, or "receiver may change" value |
 | T1 | warning | A claim has no requirement that delivers it |
 | S1 | warning | A file uses a word the glossary says to avoid |
+| H1 | error or to do | A source has no location, type, author, valid date, or "Read" value |
+| H2 | error or to do | A finding has no valid kind, single source, source date, status, context, "why it matters" or "maps to", or maps to a record that does not exist |
+| H3 | error or to do | A replaced finding does not name what replaced it |
+| H4 | error or to do | A conflict names fewer than two findings, or is resolved with no decision and decider |
+| H5 | error or to do | A conflict is still open |
+| H6 | warning | A current finding has no "Confirmed by" yet |
+| H7 | error or to do | A record uses a finding that is not confirmed as current |
+| H8 | error or to do | The snapshot has no `as_of` date |
+| H9 | warning | Records that no finding supports (add a Q-### for each one research should fill) |
 | G1, G2 | error | A gate is partly signed, or signed while its records are not `ready` |
 | G3 | error | Under `--gate`, a record in the gate's parts is not `ready` |
 
@@ -49,7 +58,9 @@ A gate can be signed only when `--gate` reports zero errors. Warnings are allowe
 
 Before signing a gate, the signer reads every record in the parts the gate covers and answers yes to each question below.
 
-**Gate A (Proof, signed by the sender lead)**
+**Gate A (Proof, signed by the sender lead).** When the package has a `research/` part, gate A also covers it.
+- Is every source on the list, including the ones nobody could open?
+- Did a person confirm the status of every finding the records use?
 - Could a reviewer who was not in the room repeat the demo?
 - Does each claim's status match the evidence, including bad results?
 - Would you say these claims to a customer?

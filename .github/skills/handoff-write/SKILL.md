@@ -17,7 +17,7 @@ Write **one record per run**. The person reads it before the next one starts.
    - B1 depends on A1 (keep, rewrite or drop table) and A3.
    - B4 depends on B1, B2, B3, A3 and B5.
    - C2 starts from A1 limits and A5 squad response.
-4. Ask the person for their sources (notes, documents, data, mockups). Put raw sources in `handoff/research/`.
+4. If `handoff/research/findings.md` has findings, use only those with "Status: current" and a "Confirmed by" entry. Put each fact you use into `evidence.md` with "From: FND-###". Otherwise ask the person for their sources (notes, documents, data, mockups) and put copies in `handoff/research/raw/` where allowed. For many scattered sources, suggest `handoff-research` first.
 
 ## While you write
 

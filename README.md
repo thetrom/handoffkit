@@ -13,6 +13,7 @@ The kit gives you:
 
 | Part | Question | Records | Written by |
 | --- | --- | --- | --- |
+| R. Research (optional) | What do the existing sources say? | Source inventory, findings, decision timeline, conflicts, "as of" snapshot | Sender |
 | A. Proof | Is it worth building? | A1 Code, A2 Demo, A3 Value proposition, A4 Instructions, A5 Customer validation, PRFAQ, evidence bank | Sender (the prototype builder) |
 | B. Build spec | What exactly do we build? | B1 Scope, B2 Glossary, B3 Decisions, B4 Requirements, B5 Quality, B6 Design, B7 UX, B8 Test fixtures | Both sides. The receiver lead holds the pen. |
 | C. Transfer | Can the new team run with it? | C1 Open questions, C2 Risks, C3 Working agreement, C4 Transfer acceptance | Receiver |
@@ -26,10 +27,11 @@ Every item has a stable ID (CLM, EVD, REQ, AC, QR, ADR, Q, RSK, RUN), so a custo
 1. On GitHub, click **Use this template** to make a new repository for your product. (Forks of a public repository must stay public. A template copy can be private.)
 2. Open the new repository in VS Code with GitHub Copilot, or in the Copilot CLI.
 3. Run the `/handoff-start` skill. It copies the templates into `handoff/` and records the kit version in `handoff/manifest.yaml`.
-4. Write the records with `/handoff-write`, one at a time. Read each one before you go on.
-5. Run `/handoff-check` (or `python tools/handoff_check.py`) at any time to see progress and what is missing. Gaps in records you are still writing show as "to do" and do not fail the check.
-6. Use `/handoff-grill` in the handoff meeting to find what a receiving team would have to guess.
-7. Before signing a gate, run `python tools/handoff_check.py --gate A` (or B, or C). It holds that gate's records to the full bar. A person then signs the gate in `handoff/manifest.yaml`.
+4. For a project already under way, run `/handoff-research` first. It lists every source, pulls out findings with their dates and context, marks what was replaced, lists conflicts for a person to settle, and maps findings to records. Records only use findings a person has confirmed.
+5. Write the records with `/handoff-write`, one at a time. Read each one before you go on.
+6. Run `/handoff-check` (or `python tools/handoff_check.py`) at any time to see progress and what is missing. Gaps in records you are still writing show as "to do" and do not fail the check.
+7. Use `/handoff-grill` in the handoff meeting to find what a receiving team would have to guess.
+8. Before signing a gate, run `python tools/handoff_check.py --gate A` (or B, or C). It holds that gate's records to the full bar. A person then signs the gate in `handoff/manifest.yaml`.
 
 You can do all of this without an AI tool. The templates, the quality bar and the check script work on their own.
 
@@ -55,7 +57,7 @@ templates/                   the package templates, each with a fictional exampl
 handoff/                     empty in the kit; your package goes here
 tools/handoff_check.py       the check (Python 3.9+, no extra packages)
 tools/tests/                 tests for the check
-.github/skills/              Copilot skills: start, write, check, grill, trace, style, upgrade
+.github/skills/              Copilot skills: start, research, write, check, grill, trace, style, upgrade
 .github/agents/              handoff-reviewer (read-only)
 .github/workflows/           runs the check on every pull request
 .github/copilot-instructions.md   points Copilot Chat on github.com to AGENTS.md
